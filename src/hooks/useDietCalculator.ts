@@ -74,10 +74,22 @@ export const useDietCalculator = () => {
     );
   };
 
-  const pickFor = (slot: MealSlot, mealId: MealId, selectedIds: number[]): FoodItem => {
+  // Um alimento só "preenche" a cota se a porção máxima realista dele
+  // alcança pelo menos 70% das calorias do item (evita ex.: 60g de
+  // queijo tentando cobrir 200 kcal e deixando a refeição curta).
+  const canFill = (food: FoodItem, slotCals: number): boolean => {
+    const cap = food.maxGrams ?? 300;
+    return (cap / 100) * (food.calories || 0) >= slotCals * 0.7;
+  };
+
+  const pickFor = (slot: MealSlot, mealId: MealId, selectedIds: number[], slotCals: number): FoodItem => {
     const allOptions = optionsFor(slot, mealId);
     const favorites = allOptions.filter(f => f.id && selectedIds.includes(f.id));
-    return pick(favorites.length > 0 ? favorites : allOptions);
+    const likedFilling = favorites.filter(f => canFill(f, slotCals));
+    if (likedFilling.length > 0) return pick(likedFilling);
+    if (favorites.length > 0) return pick(favorites);
+    const filling = allOptions.filter(f => canFill(f, slotCals));
+    return pick(filling.length > 0 ? filling : allOptions);
   };
 
   // Porção em medida caseira ("2 fatias (50g)", "4 colheres de sopa (100g)").
@@ -96,7 +108,8 @@ export const useDietCalculator = () => {
     if (food.unit && food.unitGrams) {
       const units = Math.max(1, Math.round(grams / food.unitGrams));
       portionGrams = units * food.unitGrams;
-      displayPortion = `${units} x ${food.unit} (${portionGrams}g)`;
+      const unitLabel = units === 1 ? food.unit : (food.unitPlural || food.unit);
+      displayPortion = `${units} ${unitLabel} (${portionGrams}g)`;
     } else {
       displayPortion = `${grams}g`;
     }
@@ -108,7 +121,7 @@ export const useDietCalculator = () => {
   const buildMeal = (template: MealTemplate, finalCals: number, selectedIds: number[]): Meal => {
     const targetCals = Math.round(finalCals * template.calPct);
     const items = template.slots.map(slot => {
-      const food = pickFor(slot, template.id, selectedIds);
+      const food = pickFor(slot, template.id, selectedIds, targetCals * slot.share);
       return buildItem(food, targetCals * slot.share, slot);
     });
     if (template.fixed) items.push({ ...template.fixed });
