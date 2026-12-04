@@ -7,8 +7,9 @@ import { generatePDF } from './utils/generatePDF';
 import { db } from './services/firebase'; // <--- NOVO
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
 import { foodDatabase } from './data/database';
-import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save } from 'lucide-react';
+import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles } from 'lucide-react';
 import { UserData } from './types';
+import { AIChat } from './components/AIChat';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -18,7 +19,7 @@ function App() {
   const [isSaving, setIsSaving] = useState(false); // Loading do salvamento
   
   const [step, setStep] = useState<number>(1);
-  const [activeTab, setActiveTab] = useState<'diet' | 'workout'>('diet');
+  const [activeTab, setActiveTab] = useState<'diet' | 'workout' | 'ai'>('diet');
   const [selectedFoods, setSelectedFoods] = useState<number[]>([]);
 
   const [userData, setUserData] = useState<UserData>({ 
@@ -222,7 +223,7 @@ function App() {
                         </div>
                     </div>
 
-                    <div className="flex p-1 bg-slate-800/50 rounded-xl border border-slate-700"><button onClick={() => setActiveTab('diet')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'diet' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Utensils size={16} /> Dieta</button><button onClick={() => setActiveTab('workout')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'workout' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Dumbbell size={16} /> Treino</button></div>
+                    <div className="flex p-1 bg-slate-800/50 rounded-xl border border-slate-700"><button onClick={() => setActiveTab('diet')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'diet' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Utensils size={16} /> Dieta</button><button onClick={() => setActiveTab('workout')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'workout' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Dumbbell size={16} /> Treino</button><button onClick={() => setActiveTab('ai')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'ai' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Sparkles size={16} /> IA</button></div>
                     
                     {activeTab === 'diet' && (
                         <div className="space-y-4">
@@ -236,6 +237,9 @@ function App() {
                     )}
                     {activeTab === 'workout' && (
                          <div className="space-y-4">{result.workoutPlan.map((workout, idx) => (<div key={idx} className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden"><div className="bg-slate-700/50 p-4 border-b border-slate-700"><h4 className="font-bold text-white flex items-center gap-2"><Dumbbell size={18} className="text-emerald-400"/> {workout.title}</h4></div><div className="divide-y divide-slate-700/50">{workout.exercises.map((ex, i) => (<div key={i} className="p-4 flex justify-between items-center"><span className="text-sm font-medium text-slate-300">{ex.name}</span><span className="text-xs font-bold text-white bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700">{ex.sets}</span></div>))}</div></div>))}</div>
+                    )}
+                    {activeTab === 'ai' && (
+                        <AIChat userData={userData} result={result} />
                     )}
                 </div>
             )}
