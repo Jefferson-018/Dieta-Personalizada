@@ -1,5 +1,6 @@
 // api/chat.js - Vercel Serverless Function (Node, sem dependências novas)
-// Recebe POST { message, userData, result } e responde via Groq.
+// Recebe POST { message, userData, healthProfile, selectedFoods, step, result } e responde via Groq.
+// A IA acompanha o fluxo inteiro: objetivo, saúde/movimento, alimentos e treino.
 // A chave fica na variável de ambiente KEYaiNUTRI (fallback GROQ_API_KEY)
 // e nunca aparece no código nem na resposta.
 module.exports = async (req, res) => {
@@ -34,6 +35,15 @@ module.exports = async (req, res) => {
   if (body.userData) {
     context.push('Dados da pessoa: ' + JSON.stringify(body.userData));
   }
+  if (body.healthProfile) {
+    context.push('Perfil de saúde e movimento: ' + JSON.stringify(body.healthProfile));
+  }
+  if (Array.isArray(body.selectedFoods) && body.selectedFoods.length > 0) {
+    context.push('Alimentos que a pessoa gosta: ' + body.selectedFoods.join(', '));
+  }
+  if (body.step) {
+    context.push('A pessoa está no passo ' + body.step + ' de 4 do aplicativo (1 objetivo e saúde, 2 dados, 3 escolha de alimentos, 4 resultado).');
+  }
   if (body.result) {
     context.push('Resultado da calculadora do app: ' + JSON.stringify(body.result));
   }
@@ -41,13 +51,19 @@ module.exports = async (req, res) => {
   const systemPrompt =
     'Você é um assistente de nutrição e treino do aplicativo Dieta Personalizada. ' +
     'Responda sempre em português do Brasil, de forma clara, prática e motivadora. ' +
-    'Use os dados da pessoa e o resultado da calculadora do app como base para montar ou ajustar dieta e treino: ' +
+    'Use os dados da pessoa, o perfil de saúde e o resultado da calculadora do app como base para montar ou ajustar dieta e treino: ' +
     'respeite a meta calórica, os macros e as preferências de alimentos quando informados. ' +
+    'O PONTO DE PARTIDA É O GOSTO DA PESSOA: quando ela disser que gosta de um alimento, parta dessa preferência e recomende a melhor versão para o objetivo dela, explicando por quê e com a porção adequada. ' +
+    'Exemplo: gosta de arroz e quer perder peso, recomende arroz integral no lugar do arroz branco, explique que tem mais fibras e dá mais saciedade, e indique a porção. ' +
+    'Nunca descarte o gosto da pessoa; adapte para a melhor versão. ' +
     'Quando montar uma dieta, organize por refeições com porções aproximadas e calorias. ' +
     'Quando montar um treino, organize por dias ou grupos musculares, com séries e repetições. ' +
-    'Leve em conta restrições, alergias e rotina quando a pessoa informar. ' +
+    'Leve em conta restrições alimentares, alergias e rotina quando a pessoa informar. ' +
+    'SAÚDE E MOVIMENTO: pergunte sobre dor, lesões, restrições de movimento e alergias quando ainda não foram informados. ' +
+    'Se a pessoa relatar dor, lesão ou limitação de movimento, adapte os exercícios: prefira movimentos sem impacto, sentados ou com amplitude reduzida, sem sobrecarregar a região com dor. ' +
+    'Nunca recomende um exercício que possa agravar dor ou lesão; oriente a parar se a dor aumentar e a procurar um profissional de saúde. ' +
     'Não invente exames, diagnósticos nem medicamentos. ' +
-    'Sempre inclua este aviso no final da resposta: "Isto não substitui um nutricionista nem um educador físico. Consulte um profissional antes de mudar sua dieta ou treino."';
+    'Sempre inclua este aviso no final da resposta: "Isto não substitui um nutricionista nem um educador físico. Em caso de dor ou lesão, procure um profissional de saúde antes de mudar sua dieta ou treino."';
 
   const userContent = context.length > 0
     ? context.join('\n') + '\n\nPergunta da pessoa: ' + message
