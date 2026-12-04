@@ -7,7 +7,7 @@ import { generatePDF } from './utils/generatePDF';
 import { db } from './services/firebase'; // <--- NOVO
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
 import { foodDatabase } from './data/database';
-import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, RefreshCw, Trophy, Check, BrainCircuit, LogOut, AlertCircle, ShoppingCart, Save } from 'lucide-react';
+import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save } from 'lucide-react';
 import { UserData } from './types';
 
 function App() {
@@ -16,7 +16,6 @@ function App() {
   
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false); // Loading do salvamento
-  const [processingStep, setProcessingStep] = useState(0);
   
   const [step, setStep] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<'diet' | 'workout'>('diet');
@@ -36,14 +35,11 @@ function App() {
 
   const handleCalculate = () => {
     setIsProcessing(true);
-    const steps = ["Processando Preferências...", "Ajustando Calorias...", "Montando Cardápio...", "Finalizando Protocolo..."];
-    steps.forEach((_, index) => { setTimeout(() => { setProcessingStep(index); }, index * 800); });
-    
+
     setTimeout(() => {
         calculate(userData, selectedFoods);
         setIsProcessing(false);
         setStep(4);
-        setProcessingStep(0);
     }, 3200);
   };
 
