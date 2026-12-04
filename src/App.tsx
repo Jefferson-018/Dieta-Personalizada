@@ -6,9 +6,9 @@ import { Dashboard } from './components/Dashboard'; // <--- NOVO
 import { generatePDF } from './utils/generatePDF'; 
 import { db } from './services/firebase'; // <--- NOVO
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
-import { foodDatabase } from './data/database';
-import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles } from 'lucide-react';
-import { UserData } from './types';
+import { foodDatabase, ROLE_LABELS, MEAL_LABELS } from './data/database';
+import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw } from 'lucide-react';
+import { UserData, FoodRole } from './types';
 import { AIChat } from './components/AIChat';
 
 function App() {
@@ -26,7 +26,7 @@ function App() {
       name: '', goal: 'loss', weight: '', height: '', age: '', sex: 'male', activityLevel: 'moderate' 
   });
 
-  const { calculate, result } = useDietCalculator();
+  const { calculate, result, swapItem, swapOptions } = useDietCalculator();
 
   const toggleFood = (id: number) => {
       setSelectedFoods(prev => 
@@ -91,13 +91,17 @@ function App() {
   const prevStep = () => setStep(prev => prev - 1);
   const handleLogout = () => { setIsAuthenticated(false); setStep(1); setSelectedFoods([]); };
 
-  const foodCategories = {
-      "Café da Manhã (Pães/Cereais)": foodDatabase.filter(f => f.tags?.includes('carb_breakfast')),
-      "Acompanhamentos Café": foodDatabase.filter(f => f.tags?.includes('protein_breakfast') || f.tags?.includes('fat_breakfast')),
-      "Almoço/Jantar (Carboidratos)": foodDatabase.filter(f => f.tags?.includes('carb_lunch')),
-      "Almoço/Jantar (Proteínas)": foodDatabase.filter(f => f.tags?.includes('protein_lunch')),
-      "Frutas e Lanches": foodDatabase.filter(f => f.tags?.includes('fruit') || f.tags?.includes('snack'))
-  };
+  // Seleção por FUNÇÃO do alimento. Cada alimento mostra em quais
+  // refeições ele entra (Café, Almoço, Lanche, Jantar), para o usuário
+  // escolher o que gosta sabendo onde aquilo vai aparecer no plano.
+  const ROLE_GROUPS: { role: FoodRole; title: string; hint: string }[] = [
+      { role: 'protein', title: 'Proteínas', hint: 'Carnes, ovos e whey' },
+      { role: 'carb', title: 'Carboidratos', hint: 'Pães, arroz, batata e tapioca' },
+      { role: 'bean', title: 'Leguminosas', hint: 'Feijão e lentilha' },
+      { role: 'fruit', title: 'Frutas', hint: 'Para o café da manhã e os lanches' },
+      { role: 'dairy', title: 'Laticínios', hint: 'Queijos, iogurte e requeijão' },
+      { role: 'fat', title: 'Gorduras boas', hint: 'Pasta de amendoim' },
+  ];
 
   // 1. LOGIN
   if (!isAuthenticated) return <LoginScreen onLogin={() => setIsAuthenticated(true)} />;
@@ -200,25 +204,35 @@ function App() {
                 <div className="space-y-8 animate-fade-in-up pb-10">
                     <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl flex gap-3">
                         <div className="text-emerald-400 mt-0.5"><ShoppingCart size={20}/></div>
-                        <p className="text-xs text-emerald-200/80 leading-relaxed">Selecione o que o aluno gosta.</p>
+                        <p className="text-xs text-emerald-200/80 leading-relaxed">Selecione o que o aluno gosta em cada grupo. Cada alimento só aparece nas refeições indicadas nele — e depois dá para trocar qualquer item do plano por outro da mesma função.</p>
                     </div>
 
-                    {Object.entries(foodCategories).map(([categoryName, foods]) => (
-                        <div key={categoryName} className="space-y-3">
-                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">{categoryName}</h3>
+                    {ROLE_GROUPS.map((group) => {
+                        const foods = foodDatabase.filter(f => f.role === group.role);
+                        const selectedCount = foods.filter(f => f.id && selectedFoods.includes(f.id)).length;
+                        return (
+                        <div key={group.role} className="space-y-3">
+                            <div className="flex items-baseline justify-between">
+                                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">{group.title}</h3>
+                                <span className="text-xs font-bold text-slate-500">{selectedCount} selecionado{selectedCount === 1 ? '' : 's'}</span>
+                            </div>
+                            <p className="text-xs text-slate-500 -mt-1">{group.hint}</p>
                             <div className="grid grid-cols-2 gap-3">
                                 {foods.map((food) => {
                                     const isSelected = food.id && selectedFoods.includes(food.id);
                                     return (
                                         <button key={food.id} onClick={() => food.id && toggleFood(food.id)} className={`p-3 rounded-xl border text-left transition-all relative overflow-hidden ${isSelected ? 'bg-emerald-900/30 border-emerald-500/50' : 'bg-slate-800/40 border-slate-700 hover:border-slate-600'}`}>
-                                            <span className={`text-sm font-bold block ${isSelected ? 'text-emerald-400' : 'text-slate-300'}`}>{food.name}</span>
+                                            <span className={`text-sm font-bold block pr-5 ${isSelected ? 'text-emerald-400' : 'text-slate-300'}`}>{food.name}</span>
+                                            <span className="text-xs text-slate-500 block mt-1">{food.calories} kcal / 100g</span>
+                                            <span className="flex flex-wrap gap-1 mt-2">{(food.meals || []).map(m => (<span key={m} className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400">{MEAL_LABELS[m]}</span>))}</span>
                                             {isSelected && <div className="absolute top-2 right-2 text-emerald-500"><Check size={14} strokeWidth={4} /></div>}
                                         </button>
                                     );
                                 })}
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
             
@@ -239,10 +253,32 @@ function App() {
                     
                     {activeTab === 'diet' && (
                         <div className="space-y-4">
+                            <div className="bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-xl flex gap-2 items-start">
+                                <RefreshCw size={16} className="text-emerald-400 mt-0.5 shrink-0" />
+                                <p className="text-xs text-emerald-200/80 leading-relaxed">Não gostou de um item? Toque no botão de trocar ao lado dele: entra outro alimento da mesma função, e as calorias da refeição são recalculadas.</p>
+                            </div>
                             {result.meals.map((meal, idx) => (
                                 <div key={idx} className="bg-slate-800/40 border border-slate-700/50 hover:border-slate-600 rounded-2xl p-5 transition-colors">
                                     <div className="flex justify-between items-center mb-4"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-emerald-400 text-xs font-bold">{meal.time.split(':')[0]}h</div><span className="font-bold text-white">{meal.name}</span></div><span className="text-xs font-bold text-slate-500 bg-slate-900 px-2 py-1 rounded-md border border-slate-700">{meal.calories} kcal</span></div>
-                                    <ul className="space-y-2">{meal.items.map((item, i) => (<li key={i} className="text-sm text-slate-300 flex justify-between border-b border-slate-700/50 pb-1 last:border-0"><span>{item.name}</span><span className="text-emerald-400 font-bold">{item.displayPortion}</span></li>))}</ul>
+                                    <ul className="space-y-3">{meal.items.map((item, i) => {
+                                        const canSwap = !!item.slotRoles && swapOptions(idx, i).length > 0;
+                                        const roleLabel = item.slotRoles && item.slotRoles.length > 0 ? ROLE_LABELS[item.slotRoles[0]] : null;
+                                        return (
+                                        <li key={i} className="text-sm text-slate-300 flex items-center justify-between gap-2 border-b border-slate-700/50 pb-2 last:border-0 last:pb-0">
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2 flex-wrap"><span className="font-medium text-slate-200">{item.name}</span>{roleLabel && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">{roleLabel}</span>}</div>
+                                                <div className="text-xs text-slate-500 mt-0.5">{item.obs}{item.displayPortion ? ` • ${item.displayPortion}` : ''}</div>
+                                            </div>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <span className="text-emerald-400 font-bold text-xs whitespace-nowrap">{item.itemCalories ?? ''} kcal</span>
+                                                {item.slotRoles && (
+                                                    <button type="button" onClick={() => swapItem(idx, i)} disabled={!canSwap} title={canSwap ? 'Trocar por outro alimento da mesma função' : 'Sem outra opção nesta função'} aria-label={`Trocar ${item.name}`} className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-emerald-400 hover:bg-slate-700 hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+                                                        <RefreshCw size={15} />
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </li>);
+                                    })}</ul>
                                 </div>
                             ))}
                         </div>
