@@ -7,9 +7,12 @@ import { generatePDF } from './utils/generatePDF';
 import { db } from './services/firebase'; // <--- NOVO
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
 import { foodDatabase, ROLE_LABELS, MEAL_LABELS } from './data/database';
-import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw } from 'lucide-react';
-import { UserData, FoodRole } from './types';
+import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw, Beef, Wheat, Droplet, Droplets } from 'lucide-react';
+import { UserData, FoodRole, HealthProfile } from './types';
 import { AIChat } from './components/AIChat';
+import { AIAssistant } from './components/AIAssistant';
+import { IMAGES } from './data/images';
+import { SafeImg } from './components/SafeImg';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -21,6 +24,22 @@ function App() {
   const [step, setStep] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<'diet' | 'workout' | 'ai'>('diet');
   const [selectedFoods, setSelectedFoods] = useState<number[]>([]);
+  const [healthProfile, setHealthProfile] = useState<HealthProfile>({ dietary: [], allergies: '', pain: '' });
+
+  // Nomes dos alimentos que a pessoa curtiu — a IA usa como ponto de partida
+  // e recomenda a melhor versão de cada um para o objetivo dela.
+  const selectedFoodNames = foodDatabase
+      .filter(f => f.id && selectedFoods.includes(f.id))
+      .map(f => f.name);
+
+  const toggleDietary = (option: string) => {
+      setHealthProfile(prev => ({
+          ...prev,
+          dietary: prev.dietary.includes(option)
+              ? prev.dietary.filter(d => d !== option)
+              : [...prev.dietary, option]
+      }));
+  };
 
   const [userData, setUserData] = useState<UserData>({ 
       name: '', goal: 'loss', weight: '', height: '', age: '', sex: 'male', activityLevel: 'moderate' 
@@ -51,6 +70,7 @@ function App() {
       try {
           await addDoc(collection(db, "diets"), {
               userData,
+              healthProfile,
               result,
               selectedFoods,
               createdAt: serverTimestamp()
@@ -94,14 +114,25 @@ function App() {
   // Seleção por FUNÇÃO do alimento. Cada alimento mostra em quais
   // refeições ele entra (Café, Almoço, Lanche, Jantar), para o usuário
   // escolher o que gosta sabendo onde aquilo vai aparecer no plano.
-  const ROLE_GROUPS: { role: FoodRole; title: string; hint: string }[] = [
-      { role: 'protein', title: 'Proteínas', hint: 'Carnes, ovos e whey' },
-      { role: 'carb', title: 'Carboidratos', hint: 'Pães, arroz, batata e tapioca' },
-      { role: 'bean', title: 'Leguminosas', hint: 'Feijão e lentilha' },
-      { role: 'fruit', title: 'Frutas', hint: 'Para o café da manhã e os lanches' },
-      { role: 'dairy', title: 'Laticínios', hint: 'Queijos, iogurte e requeijão' },
-      { role: 'fat', title: 'Gorduras boas', hint: 'Pasta de amendoim' },
+  const ROLE_GROUPS: { role: FoodRole; title: string; hint: string; img: string }[] = [
+      { role: 'protein', title: 'Proteínas', hint: 'Carnes, ovos e whey', img: IMAGES.role.protein },
+      { role: 'carb', title: 'Carboidratos', hint: 'Pães, arroz, batata e tapioca', img: IMAGES.role.carb },
+      { role: 'bean', title: 'Leguminosas', hint: 'Feijão e lentilha', img: IMAGES.role.bean },
+      { role: 'fruit', title: 'Frutas', hint: 'Para o café da manhã e os lanches', img: IMAGES.role.fruit },
+      { role: 'dairy', title: 'Laticínios', hint: 'Queijos, iogurte e requeijão', img: IMAGES.role.dairy },
+      { role: 'fat', title: 'Gorduras boas', hint: 'Pasta de amendoim e abacate', img: IMAGES.role.fat },
+      { role: 'veg', title: 'Vegetais', hint: 'Brócolis, cenoura e abobrinha para acompanhar', img: IMAGES.role.veg },
   ];
+
+  const DIETARY_OPTIONS = ['Sem lactose', 'Sem glúten', 'Vegetariano', 'Vegano', 'Sem carne vermelha', 'Sem açúcar'];
+
+  // Textos da assistente de IA em cada passo do fluxo.
+  const AI_STEP_COPY: Record<number, { title: string; subtitle: string; suggestions: string[] }> = {
+      1: { title: 'Assistente IA', subtitle: 'Converse sobre objetivo, restrições, alergias e dores', suggestions: ['Gosto de arroz e quero secar. Qual a melhor versão?', 'Tenho dor no joelho, o que muda no treino?', 'Sou intolerante à lactose, e agora?'] },
+      2: { title: 'Assistente IA', subtitle: 'Tire dúvidas sobre seus dados e sua rotina', suggestions: ['Qual nível de atividade devo colocar?', 'Tenho dor nas costas, posso treinar?'] },
+      3: { title: 'Assistente IA', subtitle: 'Peça recomendações com base no que você gosta', suggestions: ['Quais as melhores versões dos alimentos que curti?', 'Não gosto de frango, o que comer no lugar?', 'Monte meu café da manhã com o que eu gosto'] },
+  };
+  const aiCopy = AI_STEP_COPY[step];
 
   // 1. LOGIN
   if (!isAuthenticated) return <LoginScreen onLogin={() => setIsAuthenticated(true)} />;
@@ -158,21 +189,66 @@ function App() {
         </div>
 
         <div className="relative z-10 flex-1 overflow-y-auto p-6 scrollbar-hide">
+            {step < 4 && (
+                <div className="mb-6">
+                    <AIAssistant
+                        userData={userData}
+                        healthProfile={healthProfile}
+                        result={result}
+                        step={step}
+                        selectedFoodNames={selectedFoodNames}
+                        title={aiCopy.title}
+                        subtitle={aiCopy.subtitle}
+                        suggestions={aiCopy.suggestions}
+                    />
+                </div>
+            )}
             {step === 1 && (
                 <div className="space-y-4 animate-fade-in-up">
-                    {[{ id: 'loss', icon: Flame, title: "Secar Gordura", desc: "Definição máxima (-15%)", color: "from-orange-500 to-red-600" }, { id: 'maintain', icon: Activity, title: "Manutenção", desc: "Saúde e Performance", color: "from-blue-500 to-cyan-500" }, { id: 'mass', icon: Dumbbell, title: "Ganhar Massa", desc: "Volume muscular (+15%)", color: "from-emerald-500 to-green-600" }].map((option) => {
+                    {[{ id: 'loss', icon: Flame, title: "Secar Gordura", desc: "Definição máxima (-15%)", color: "from-orange-500 to-red-600", img: IMAGES.goalLoss }, { id: 'maintain', icon: Activity, title: "Manutenção", desc: "Saúde e Performance", color: "from-blue-500 to-cyan-500", img: IMAGES.goalMaintain }, { id: 'mass', icon: Dumbbell, title: "Ganhar Massa", desc: "Volume muscular (+15%)", color: "from-emerald-500 to-green-600", img: IMAGES.goalMass }].map((option) => {
                         const isSelected = userData.goal === option.id;
                         return (
                             <button key={option.id} onClick={() => { handleOptionSelect('goal', option.id); setTimeout(() => setStep(2), 200); }} className={`w-full group relative p-1 rounded-2xl transition-all duration-300 ${isSelected ? 'scale-[1.02]' : 'hover:scale-[1.01]'}`}>
                                 <div className={`absolute inset-0 rounded-2xl bg-gradient-to-r ${option.color} transition-opacity duration-300 ${isSelected ? 'opacity-100' : 'opacity-0'}`}></div>
-                                <div className="relative bg-slate-800 h-full rounded-xl p-5 flex items-center gap-4 border border-slate-700/50">
-                                    <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${option.color} flex items-center justify-center shadow-lg text-white`}><option.icon size={24} /></div>
-                                    <div className="text-left flex-1"><h3 className={`font-bold text-lg ${isSelected ? 'text-white' : 'text-slate-300'}`}>{option.title}</h3><p className="text-xs text-slate-500 font-medium">{option.desc}</p></div>
-                                    {isSelected && <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center text-emerald-600"><Check size={14} strokeWidth={4} /></div>}
+                                <div className="relative bg-slate-800 h-full rounded-xl overflow-hidden border border-slate-700/50 text-left">
+                                    <div className="relative h-28 img-shell">
+                                        <SafeImg src={option.img} alt={option.title} className="absolute inset-0 w-full h-full object-cover" />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-slate-800 via-slate-800/20 to-transparent"></div>
+                                    </div>
+                                    <div className="p-5 flex items-center gap-4">
+                                        <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${option.color} flex items-center justify-center shadow-lg text-white shrink-0`}><option.icon size={24} /></div>
+                                        <div className="text-left flex-1"><h3 className={`font-bold text-lg ${isSelected ? 'text-white' : 'text-slate-300'}`}>{option.title}</h3><p className="text-xs text-slate-500 font-medium">{option.desc}</p></div>
+                                        {isSelected && <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center text-emerald-600 shrink-0"><Check size={14} strokeWidth={4} /></div>}
+                                    </div>
                                 </div>
                             </button>
                         )
                     })}
+                    <div className="space-y-4 pt-2">
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-300">Saúde e restrições</h3>
+                            <p className="text-xs text-slate-500 mt-1">A IA usa estas informações para adaptar sua dieta e seu treino. Você também pode conversar sobre isso com a assistente acima.</p>
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-xs font-bold text-slate-500 ml-1">RESTRIÇÕES ALIMENTARES</label>
+                            <div className="flex flex-wrap gap-2">
+                                {DIETARY_OPTIONS.map((option) => {
+                                    const isSelected = healthProfile.dietary.includes(option);
+                                    return (
+                                        <button key={option} type="button" onClick={() => toggleDietary(option)} className={`px-3 py-2 rounded-full text-xs font-bold border transition-all ${isSelected ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:border-slate-500'}`}>{option}</button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        <div className="space-y-1">
+                            <label className="text-xs font-bold text-slate-500 ml-1">ALERGIAS</label>
+                            <input type="text" value={healthProfile.allergies} onChange={(e) => setHealthProfile(prev => ({ ...prev, allergies: e.target.value }))} placeholder="Ex: camarão, castanhas, glúten" className="w-full bg-slate-800/50 border border-slate-700 rounded-xl p-4 text-white text-sm font-medium outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all" />
+                        </div>
+                        <div className="space-y-1">
+                            <label className="text-xs font-bold text-slate-500 ml-1">DOR, LESÃO OU LIMITAÇÃO DE MOVIMENTO</label>
+                            <textarea value={healthProfile.pain} onChange={(e) => setHealthProfile(prev => ({ ...prev, pain: e.target.value }))} placeholder="Ex: dor no joelho direito, não consigo agachar nem subir escadas" rows={3} className="w-full bg-slate-800/50 border border-slate-700 rounded-xl p-4 text-white text-sm font-medium outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all resize-none" />
+                        </div>
+                    </div>
                 </div>
             )}
             
@@ -212,11 +288,18 @@ function App() {
                         const selectedCount = foods.filter(f => f.id && selectedFoods.includes(f.id)).length;
                         return (
                         <div key={group.role} className="space-y-3">
-                            <div className="flex items-baseline justify-between">
-                                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">{group.title}</h3>
-                                <span className="text-xs font-bold text-slate-500">{selectedCount} selecionado{selectedCount === 1 ? '' : 's'}</span>
+                            <div className="flex items-center gap-3">
+                                <div className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 img-shell border border-slate-700/50">
+                                    <SafeImg src={group.img} alt={group.title} className="w-full h-full object-cover" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-baseline justify-between gap-2">
+                                        <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider">{group.title}</h3>
+                                        <span className="text-xs font-bold text-emerald-400 whitespace-nowrap">{selectedCount} selecionado{selectedCount === 1 ? '' : 's'}</span>
+                                    </div>
+                                    <p className="text-xs text-slate-500 mt-0.5">{group.hint}</p>
+                                </div>
                             </div>
-                            <p className="text-xs text-slate-500 -mt-1">{group.hint}</p>
                             <div className="grid grid-cols-2 gap-3">
                                 {foods.map((food) => {
                                     const isSelected = food.id && selectedFoods.includes(food.id);
@@ -238,14 +321,17 @@ function App() {
             
             {step === 4 && result && (
                 <div className="space-y-6 animate-fade-in-up pb-20">
-                     <div className="bg-gradient-to-br from-emerald-600 to-green-700 rounded-3xl p-6 text-center shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/30">
+                     <div className="relative overflow-hidden bg-gradient-to-br from-emerald-600 to-green-700 rounded-3xl p-6 text-center shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/30">
+                        <SafeImg src={IMAGES.dashboardBanner} alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" />
+                        <div className="relative z-10">
                         <p className="text-emerald-200 text-sm uppercase font-bold">Meta Diária</p>
                         <h2 className="text-5xl font-black text-white my-2">{result.calories} <span className="text-xl font-normal">kcal</span></h2>
                         <div className="flex justify-center gap-4 text-xs font-bold bg-black/20 py-2 rounded-full mx-auto w-fit px-6">
-                            <span>🥩 {result.macros.p}g Prot</span>
-                            <span>🍚 {result.macros.c}g Carb</span>
-                            <span>🧈 {result.macros.f}g Gord</span>
-                            <span>💧 {(Number(userData.weight) * 35 / 1000).toFixed(1)}L Água</span>
+                            <span className="flex items-center gap-1"><Beef size={14} /> {result.macros.p}g Prot</span>
+                            <span className="flex items-center gap-1"><Wheat size={14} /> {result.macros.c}g Carb</span>
+                            <span className="flex items-center gap-1"><Droplet size={14} /> {result.macros.f}g Gord</span>
+                            <span className="flex items-center gap-1"><Droplets size={14} /> {(Number(userData.weight) * 35 / 1000).toFixed(1)}L Água</span>
+                        </div>
                         </div>
                     </div>
 
@@ -258,8 +344,17 @@ function App() {
                                 <p className="text-xs text-emerald-200/80 leading-relaxed">Não gostou de um item? Toque no botão de trocar ao lado dele: entra outro alimento da mesma função, e as calorias da refeição são recalculadas.</p>
                             </div>
                             {result.meals.map((meal, idx) => (
-                                <div key={idx} className="bg-slate-800/40 border border-slate-700/50 hover:border-slate-600 rounded-2xl p-5 transition-colors">
-                                    <div className="flex justify-between items-center mb-4"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-emerald-400 text-xs font-bold">{meal.time.split(':')[0]}h</div><span className="font-bold text-white">{meal.name}</span></div><span className="text-xs font-bold text-slate-500 bg-slate-900 px-2 py-1 rounded-md border border-slate-700">{meal.calories} kcal</span></div>
+                                <div key={idx} className="bg-slate-800/40 border border-slate-700/50 hover:border-slate-600 rounded-2xl overflow-hidden transition-colors">
+                                    <div className="relative h-32 img-shell">
+                                        <SafeImg src={IMAGES.meal[meal.id ?? 'lunch']} alt={meal.name} className="absolute inset-0 w-full h-full object-cover" />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent"></div>
+                                        <div className="absolute bottom-3 left-4 flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-full bg-white/10 backdrop-blur border border-white/20 flex items-center justify-center text-white text-xs font-bold">{meal.time.split(':')[0]}h</div>
+                                            <span className="font-bold text-white text-lg drop-shadow">{meal.name}</span>
+                                        </div>
+                                        <span className="absolute bottom-3 right-4 text-xs font-bold text-white bg-black/50 backdrop-blur px-2 py-1 rounded-md border border-white/20">{meal.calories} kcal</span>
+                                    </div>
+                                    <div className="p-5">
                                     <ul className="space-y-3">{meal.items.map((item, i) => {
                                         const canSwap = !!item.slotRoles && swapOptions(idx, i).length > 0;
                                         const roleLabel = item.slotRoles && item.slotRoles.length > 0 ? ROLE_LABELS[item.slotRoles[0]] : null;
@@ -279,15 +374,28 @@ function App() {
                                             </div>
                                         </li>);
                                     })}</ul>
+                                    </div>
                                 </div>
                             ))}
                         </div>
                     )}
                     {activeTab === 'workout' && (
-                         <div className="space-y-4">{result.workoutPlan.map((workout, idx) => (<div key={idx} className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden"><div className="bg-slate-700/50 p-4 border-b border-slate-700"><h4 className="font-bold text-white flex items-center gap-2"><Dumbbell size={18} className="text-emerald-400"/> {workout.title}</h4></div><div className="divide-y divide-slate-700/50">{workout.exercises.map((ex, i) => (<div key={i} className="p-4 flex justify-between items-center"><span className="text-sm font-medium text-slate-300">{ex.name}</span><span className="text-xs font-bold text-white bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700">{ex.sets}</span></div>))}</div></div>))}</div>
+                         <div className="space-y-4">
+                             <AIAssistant
+                                 userData={userData}
+                                 healthProfile={healthProfile}
+                                 result={result}
+                                 step={4}
+                                 selectedFoodNames={selectedFoodNames}
+                                 title="IA do treino"
+                                 subtitle="Adapta os exercícios à sua dor e às suas limitações"
+                                 suggestions={['Adapte o treino para a minha dor', 'Não consigo agachar, o que fazer no lugar?', 'Quero um treino sem impacto para hoje']}
+                             />
+                             {result.workoutPlan.map((workout, idx) => (<div key={idx} className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden"><div className="relative h-28 img-shell"><SafeImg src={IMAGES.workout} alt="Treino com barra na academia" className="absolute inset-0 w-full h-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent"></div><h4 className="absolute bottom-3 left-4 font-bold text-white flex items-center gap-2"><Dumbbell size={18} className="text-emerald-400"/> {workout.title}</h4></div><div className="divide-y divide-slate-700/50">{workout.exercises.map((ex, i) => (<div key={i} className="p-4 flex justify-between items-center"><span className="text-sm font-medium text-slate-300">{ex.name}</span><span className="text-xs font-bold text-white bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700">{ex.sets}</span></div>))}</div></div>))}
+                         </div>
                     )}
                     {activeTab === 'ai' && (
-                        <AIChat userData={userData} result={result} />
+                        <AIChat userData={userData} result={result} healthProfile={healthProfile} selectedFoodNames={selectedFoodNames} step={4} />
                     )}
                 </div>
             )}
