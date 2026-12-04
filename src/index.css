@@ -8,10 +8,42 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
 .animate-fade-in-up {
     animation: fadeInUp 0.5s ease-out forwards;
 }
 
+.animate-fade-in {
+    animation: fadeIn 0.4s ease-out forwards;
+}
+
+/* Esconde a barra de rolagem mantendo a rolagem */
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+
+.scrollbar-hide {
+    scrollbar-width: none;
+}
+
 body {
-    background-color: #f9fafb; /* Cinza bem clarinho de fundo */
+    background-color: #020617; /* slate-950, mesma base escura do app */
+    color: #e2e8f0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+    background-color: #10b981;
+    color: #ffffff;
+}
+
+:focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
 }
