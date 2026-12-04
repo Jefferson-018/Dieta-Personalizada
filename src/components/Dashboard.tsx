@@ -5,6 +5,8 @@ import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { generatePDF } from '../utils/generatePDF'; 
 import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell } from 'lucide-react';
 import { DietResult, UserData } from '../types';
+import { IMAGES } from '../data/images';
+import { SafeImg } from './SafeImg';
 
 interface DashboardProps {
   onNewDiet: () => void;
@@ -43,7 +45,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
       <div className="max-w-5xl mx-auto space-y-8">
         
         {/* Header do Painel */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center bg-slate-900/50 p-6 rounded-3xl border border-white/5 backdrop-blur-md">
+        <div className="relative overflow-hidden rounded-3xl border border-white/5">
+            <SafeImg src={IMAGES.dashboardBanner} alt="Bowl saudável com legumes e vegetais" className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-slate-950/75"></div>
+            <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center p-6">
             <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25 shrink-0"><Dumbbell size={22} /></div>
                 <div>
@@ -60,6 +65,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
                 <button onClick={onNewDiet} className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-[0.98] text-white font-bold flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20">
                     <Plus size={20} /> Novo Paciente
                 </button>
+            </div>
             </div>
         </div>
 
@@ -87,8 +93,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
         ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredDiets.map((diet) => (
-                    <div key={diet.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-emerald-500/50 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/30 transition-all group relative overflow-hidden">
-                        <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div key={diet.id} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden hover:border-emerald-500/50 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/30 transition-all group relative">
+                        <div className="relative h-24 img-shell">
+                            <SafeImg src={diet.userData.goal === 'mass' ? IMAGES.goalMass : diet.userData.goal === 'loss' ? IMAGES.goalLoss : IMAGES.goalMaintain} alt={diet.userData.goal === 'mass' ? 'Ganhar massa' : diet.userData.goal === 'loss' ? 'Secar gordura' : 'Manutenção'} className="absolute inset-0 w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/20 to-transparent"></div>
+                            <span className="absolute bottom-2 left-4 text-[11px] font-bold uppercase tracking-wider bg-black/50 backdrop-blur text-emerald-300 px-2 py-1 rounded-md border border-white/10">{diet.userData.goal === 'loss' ? 'Secar' : diet.userData.goal === 'mass' ? 'Hipertrofia' : 'Manter'}</span>
+                        </div>
+                        <div className="p-5">
+                        <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                              {/* CORREÇÃO AQUI: Adicionado aria-label="Baixar PDF" */}
                              <button 
                                 onClick={() => generatePDF(diet.userData as UserData, diet.result as DietResult)}
@@ -106,7 +118,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
                             </div>
                             <div>
                                 <h3 className="font-bold text-white truncate w-40">{diet.userData.name}</h3>
-                                <span className="text-xs text-slate-500 uppercase font-bold tracking-wider">{diet.userData.goal === 'loss' ? 'Secar' : diet.userData.goal === 'mass' ? 'Hipertrofia' : 'Manter'}</span>
                             </div>
                         </div>
 
@@ -119,6 +130,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
                                 <span>Calorias</span>
                                 <span className="text-emerald-400 font-bold">{diet.result.calories} kcal</span>
                             </div>
+                        </div>
                         </div>
                     </div>
                 ))}
