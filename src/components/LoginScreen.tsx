@@ -1,7 +1,7 @@
 // src/components/LoginScreen.tsx
 import React, { useState } from 'react';
 import { Lock, Mail, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react';
-import { signInWithEmailAndPassword } from 'firebase/auth'; // Importa função de login
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'; // Importa função de login e de redefinição de senha
 import { auth } from '../services/firebase'; // Importa nossa conexão
 
 interface LoginScreenProps {
@@ -13,6 +13,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +35,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    if (!email) {
+      setMessage('');
+      setError('Digite seu e-mail acima para receber o link de redefinição.');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setMessage('');
+
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setMessage(`Link de redefinição enviado para ${email}. Confira sua caixa de entrada.`);
+    } catch (err) {
+      console.error(err);
+      setError('Não foi possível enviar o link. Verifique se o e-mail está cadastrado.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-emerald-600/20 rounded-full blur-[120px] animate-pulse"></div>
@@ -51,6 +74,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
         {error && (
           <div className="mb-4 p-3 bg-red-500/10 border border-red-500/50 rounded-xl flex items-center gap-2 text-red-400 text-sm font-bold">
             <AlertTriangle size={16} /> {error}
+          </div>
+        )}
+
+        {message && (
+          <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/50 rounded-xl flex items-center gap-2 text-emerald-400 text-sm font-bold">
+            <ShieldCheck size={16} /> {message}
           </div>
         )}
 
@@ -95,6 +124,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             ) : (
               <>Entrar no Sistema <ArrowRight size={20} /></>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleForgotPassword}
+            disabled={loading}
+            className="w-full text-center text-sm text-emerald-400 hover:text-emerald-300 font-semibold py-2 disabled:opacity-70 disabled:cursor-not-allowed"
+          >
+            Esqueci minha senha
           </button>
         </form>
       </div>
