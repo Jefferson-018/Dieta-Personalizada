@@ -64,7 +64,39 @@ export const foodDatabase: FoodItem[] = [
     {id:43, name:"Abacaxi", calories:50, tags:['fruit'], role:'fruit', meals:['breakfast','snack'], unit:'fatia', unitPlural:'fatias', unitGrams:80},
     {id:44, name:"Morango", calories:30, tags:['fruit'], role:'fruit', meals:['breakfast','snack'], unit:'unidade', unitPlural:'unidades', unitGrams:12},
     {id:45, name:"Iogurte natural", calories:70, tags:['snack'], role:'dairy', meals:['breakfast','snack'], unit:'pote', unitPlural:'potes', unitGrams:170, maxGrams:340},
-    {id:46, name:"Whey protein", calories:120, tags:['snack'], role:'protein', meals:['snack'], unit:'dose (scoop)', unitPlural:'doses (scoop)', unitGrams:30, maxGrams:60}
+
+    {id:46, name:"Whey protein", calories:120, tags:['snack'], role:'protein', meals:['snack'], unit:'dose (scoop)', unitPlural:'doses (scoop)', unitGrams:30, maxGrams:60},
+
+    // --- NOVOS: opções comuns em dietas de perda de peso e ganho de massa ---
+    // Valores por 100g da TACO (NEPA/UNICAMP, 4a ed., 2011) e USDA FoodData Central.
+    // Proteínas magras
+    {id:50, name:"Patinho", calories:219, macros:{P:35.9,C:0,G:7.3}, tags:['protein_lunch'], role:'protein', meals:['lunch','dinner'], unit:'bife médio', unitPlural:'bifes médios', unitGrams:100},
+    {id:51, name:"Atum", calories:116, macros:{P:25,C:0,G:1}, tags:['protein_lunch'], role:'protein', meals:['lunch','dinner'], unit:'lata escorrida', unitPlural:'latas escorridas', unitGrams:120},
+    {id:52, name:"Tofu", calories:76, macros:{P:8,C:2,G:5}, tags:['protein_lunch'], role:'protein', meals:['lunch','dinner'], unit:'fatia', unitPlural:'fatias', unitGrams:85, maxGrams:170},
+    // Laticínios e proteínas do café da manhã / lanche
+    {id:53, name:"Queijo cottage", calories:98, macros:{P:11,C:3,G:4}, tags:['snack'], role:'dairy', meals:['breakfast','snack'], unit:'colher de sopa', unitPlural:'colheres de sopa', unitGrams:25, maxGrams:100},
+    {id:54, name:"Iogurte grego", calories:59, macros:{P:10,C:3.6,G:0.4}, tags:['snack'], role:'dairy', meals:['breakfast','snack'], unit:'pote', unitPlural:'potes', unitGrams:100, maxGrams:200},
+    {id:55, name:"Peito de peru", calories:107, macros:{P:23,C:0,G:1}, tags:['protein_breakfast'], role:'protein', meals:['breakfast'], unit:'fatia', unitPlural:'fatias', unitGrams:20, maxGrams:100},
+    {id:56, name:"Leite desnatado", calories:35, macros:{P:3.5,C:5,G:0}, tags:['snack'], role:'dairy', meals:['breakfast','snack'], unit:'copo', unitPlural:'copos', unitGrams:200, maxGrams:400},
+    // Carboidratos do almoço / jantar
+    {id:60, name:"Mandioca", calories:125, macros:{P:0.6,C:30,G:0.3}, tags:['carb_lunch'], role:'carb', meals:['lunch','dinner'], unit:'pedaço', unitPlural:'pedaços', unitGrams:60},
+    {id:61, name:"Batata inglesa", calories:52, macros:{P:1.2,C:12,G:0.1}, tags:['carb_lunch'], role:'carb', meals:['lunch','dinner'], unit:'unidade média', unitPlural:'unidades médias', unitGrams:100},
+    {id:62, name:"Milho verde", calories:129, macros:{P:3,C:27,G:1}, tags:['carb_lunch'], role:'carb', meals:['lunch','dinner'], unit:'colher de sopa', unitPlural:'colheres de sopa', unitGrams:25, maxGrams:100},
+    // Leguminosas
+    {id:63, name:"Feijão preto", calories:77, macros:{P:4.5,C:14,G:0.5}, tags:['bean'], role:'bean', meals:['lunch','dinner'], unit:'concha', unitPlural:'conchas', unitGrams:80, maxGrams:160},
+    {id:64, name:"Grão-de-bico", calories:164, macros:{P:9,C:27,G:2.6}, tags:['bean'], role:'bean', meals:['lunch','dinner'], unit:'colher de sopa', unitPlural:'colheres de sopa', unitGrams:25, maxGrams:100},
+    // Frutas
+    {id:65, name:"Laranja", calories:37, macros:{P:1,C:9,G:0}, tags:['fruit'], role:'fruit', meals:['breakfast','snack'], unit:'unidade', unitPlural:'unidades', unitGrams:100},
+    {id:66, name:"Melancia", calories:33, macros:{P:1,C:8,G:0}, tags:['fruit'], role:'fruit', meals:['breakfast','snack'], unit:'fatia', unitPlural:'fatias', unitGrams:100},
+    {id:67, name:"Uva", calories:69, macros:{P:1,C:18,G:0}, tags:['fruit'], role:'fruit', meals:['breakfast','snack'], unit:'porção', unitPlural:'porções', unitGrams:100},
+    // Gorduras boas
+    {id:70, name:"Abacate", calories:96, macros:{P:1,C:6,G:8.4}, tags:['fat_breakfast'], role:'fat', meals:['breakfast','snack'], unit:'colher de sopa', unitPlural:'colheres de sopa', unitGrams:30, maxGrams:90},
+    {id:71, name:"Azeite", calories:884, macros:{P:0,C:0,G:100}, tags:['fat_lunch'], role:'fat', meals:['lunch','dinner'], unit:'colher de sopa', unitPlural:'colheres de sopa', unitGrams:8, maxGrams:16},
+    {id:72, name:"Castanha-do-pará", calories:643, macros:{P:14,C:12,G:66}, tags:['fat_snack'], role:'fat', meals:['snack'], unit:'unidade', unitPlural:'unidades', unitGrams:5, maxGrams:15},
+    // Vegetais (acompanham almoço e jantar)
+    {id:75, name:"Brócolis", calories:25, macros:{P:2.1,C:4.4,G:0.5}, tags:['veg'], role:'veg', meals:['lunch','dinner'], unit:'porção', unitPlural:'porções', unitGrams:100},
+    {id:76, name:"Cenoura", calories:34, macros:{P:1,C:8,G:0}, tags:['veg'], role:'veg', meals:['lunch','dinner'], unit:'porção', unitPlural:'porções', unitGrams:100},
+    {id:77, name:"Abobrinha", calories:17, macros:{P:1,C:3,G:0}, tags:['veg'], role:'veg', meals:['lunch','dinner'], unit:'porção', unitPlural:'porções', unitGrams:100}
 ];
 
 export const workoutDatabase: Record<string, WorkoutSession> = {
