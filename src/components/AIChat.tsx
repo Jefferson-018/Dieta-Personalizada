@@ -65,7 +65,7 @@ export const AIChat: React.FC<AIChatProps> = ({ userData, result }) => {
         {messages.map((msg, idx) => (
           <div
             key={idx}
-            className={`p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
+            className={`animate-fade-in-up p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
               msg.role === 'user'
                 ? 'bg-emerald-600/20 border border-emerald-500/30 text-emerald-100 ml-6'
                 : 'bg-slate-800/60 border border-slate-700 text-slate-200 mr-6'
@@ -100,7 +100,7 @@ export const AIChat: React.FC<AIChatProps> = ({ userData, result }) => {
           onClick={handleSend}
           disabled={loading || !input.trim()}
           aria-label="Enviar pergunta"
-          className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl px-4 flex items-center justify-center"
+          className="bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl px-4 flex items-center justify-center transition-all"
         >
           <Send size={18} />
         </button>
