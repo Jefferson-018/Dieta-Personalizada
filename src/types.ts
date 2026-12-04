@@ -28,6 +28,7 @@ export interface FoodItem {
   meals?: MealId[];
   // Medida caseira da porção (ex.: 'fatia', 'colher de sopa') e gramas por unidade.
   unit?: string;
+  unitPlural?: string;
   unitGrams?: number;
   // Porção máxima realista em gramas (evita ex.: 400g de requeijão).
   maxGrams?: number;
