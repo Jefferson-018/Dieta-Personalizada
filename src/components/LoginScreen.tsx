@@ -1,7 +1,7 @@
 // src/components/LoginScreen.tsx
 import React, { useState } from 'react';
 import { Lock, Mail, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react';
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'; // Importa função de login e de redefinição de senha
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'; // Importa funções de login, cadastro e redefinição de senha
 import { auth } from '../services/firebase'; // Importa nossa conexão
 
 interface LoginScreenProps {
@@ -14,6 +14,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,6 +32,35 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
       // Se der errado (senha errada, usuário não existe), mostra erro
       console.error(err);
       setError('Acesso negado. Verifique e-mail e senha.');
+      setLoading(false);
+    }
+  };
+
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) return;
+
+    setLoading(true);
+    setError('');
+    setMessage('');
+
+    try {
+      // Cria a conta no Firebase com e-mail e senha escolhidos pelo usuário
+      await createUserWithEmailAndPassword(auth, email, password);
+      // Conta criada, entra direto no app
+      onLogin();
+    } catch (err: any) {
+      console.error(err);
+      if (err.code === 'auth/email-already-in-use') {
+        setError('Esse e-mail já tem uma conta. Toque em "Já tem conta? Entrar".');
+      } else if (err.code === 'auth/weak-password') {
+        setError('A senha precisa ter pelo menos 6 caracteres.');
+      } else if (err.code === 'auth/invalid-email') {
+        setError('E-mail inválido. Confira e digite novamente.');
+      } else {
+        setError('Não foi possível criar a conta. Verifique os dados e tente novamente.');
+      }
       setLoading(false);
     }
   };
@@ -83,7 +113,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-6">
+        <form onSubmit={mode === 'login' ? handleLogin : handleSignup} className="space-y-6">
           <div className="space-y-2">
             <label className="text-xs font-bold text-slate-500 ml-1 uppercase">Email Cadastrado</label>
             <div className="relative">
@@ -122,17 +152,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                 Verificando...
               </span>
             ) : (
-              <>Entrar no Sistema <ArrowRight size={20} /></>
+              <>{mode === 'login' ? 'Entrar no Sistema' : 'Criar minha conta'} <ArrowRight size={20} /></>
             )}
           </button>
 
+          {mode === 'login' && (
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              disabled={loading}
+              className="w-full text-center text-sm text-emerald-400 hover:text-emerald-300 font-semibold py-2 disabled:opacity-70 disabled:cursor-not-allowed"
+            >
+              Esqueci minha senha
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={handleForgotPassword}
+            onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setMessage(''); }}
             disabled={loading}
-            className="w-full text-center text-sm text-emerald-400 hover:text-emerald-300 font-semibold py-2 disabled:opacity-70 disabled:cursor-not-allowed"
+            className="w-full text-center text-sm text-slate-400 hover:text-white font-semibold py-2 disabled:opacity-70 disabled:cursor-not-allowed"
           >
-            Esqueci minha senha
+            {mode === 'login' ? 'Não tem conta? Criar uma' : 'Já tem conta? Entrar'}
           </button>
         </form>
       </div>
