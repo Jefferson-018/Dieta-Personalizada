@@ -129,17 +129,28 @@ function App() {
         <div className="absolute top-[-10%] left-[-10%] w-64 h-64 bg-emerald-600 rounded-full mix-blend-multiply filter blur-[100px] opacity-20 animate-pulse"></div>
         
         {/* Header */}
-        <div className="relative z-10 px-6 pt-8 pb-4 bg-slate-900/80 backdrop-blur-md border-b border-white/5 flex justify-between items-center">
-            <div>
-                <span className="text-xs font-bold tracking-widest text-emerald-500 uppercase">NOVA AVALIAÇÃO</span>
-                <h1 className="text-xl font-bold text-white mt-1">
-                    {step === 1 && "Defina a Meta"}
-                    {step === 2 && "Dados do Aluno"}
-                    {step === 3 && "Preferências"}
-                    {step === 4 && "Protocolo Gerado"}
-                </h1>
+        <div className="relative z-10 px-6 pt-6 pb-5 bg-slate-900/80 backdrop-blur-md border-b border-white/5">
+            <div className="flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25 shrink-0"><Dumbbell size={20} /></div>
+                    <div>
+                        <span className="text-[11px] font-bold tracking-[0.18em] text-emerald-500 uppercase">Dieta Personalizada</span>
+                        <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
+                            {step === 1 && "Defina a Meta"}
+                            {step === 2 && "Dados do Aluno"}
+                            {step === 3 && "Preferências"}
+                            {step === 4 && "Protocolo Gerado"}
+                        </h1>
+                    </div>
+                </div>
+                <button onClick={() => setCurrentView('dashboard')} aria-label="Voltar ao Painel" className="text-slate-500 hover:text-white hover:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-sm font-bold bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors shrink-0">CANCELAR</button>
             </div>
-            <button onClick={() => setCurrentView('dashboard')} aria-label="Voltar ao Painel" className="text-slate-500 hover:text-white text-sm font-bold bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">CANCELAR</button>
+            <div className="flex gap-1.5 mt-4" aria-hidden="true">
+                {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className={`h-1.5 flex-1 rounded-full transition-colors ${step >= n ? 'bg-emerald-500' : 'bg-slate-800'}`} />
+                ))}
+            </div>
+            <p className="text-xs text-slate-500 mt-2 font-medium">Passo {step} de 4</p>
         </div>
 
         <div className="relative z-10 flex-1 overflow-y-auto p-6 scrollbar-hide">
@@ -213,22 +224,23 @@ function App() {
             
             {step === 4 && result && (
                 <div className="space-y-6 animate-fade-in-up pb-20">
-                     <div className="bg-emerald-600 rounded-3xl p-6 text-center shadow-lg shadow-emerald-500/20">
+                     <div className="bg-gradient-to-br from-emerald-600 to-green-700 rounded-3xl p-6 text-center shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/30">
                         <p className="text-emerald-200 text-sm uppercase font-bold">Meta Diária</p>
                         <h2 className="text-5xl font-black text-white my-2">{result.calories} <span className="text-xl font-normal">kcal</span></h2>
                         <div className="flex justify-center gap-4 text-xs font-bold bg-black/20 py-2 rounded-full mx-auto w-fit px-6">
                             <span>🥩 {result.macros.p}g Prot</span>
                             <span>🍚 {result.macros.c}g Carb</span>
+                            <span>🧈 {result.macros.f}g Gord</span>
                             <span>💧 {(Number(userData.weight) * 35 / 1000).toFixed(1)}L Água</span>
                         </div>
                     </div>
 
-                    <div className="flex p-1 bg-slate-800/50 rounded-xl border border-slate-700"><button onClick={() => setActiveTab('diet')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'diet' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Utensils size={16} /> Dieta</button><button onClick={() => setActiveTab('workout')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'workout' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Dumbbell size={16} /> Treino</button><button onClick={() => setActiveTab('ai')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'ai' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Sparkles size={16} /> IA</button></div>
+                    <div className="flex p-1 bg-slate-800/50 rounded-xl border border-slate-700"><button onClick={() => setActiveTab('diet')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${activeTab === 'diet' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Utensils size={16} /> Dieta</button><button onClick={() => setActiveTab('workout')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${activeTab === 'workout' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Dumbbell size={16} /> Treino</button><button onClick={() => setActiveTab('ai')} className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${activeTab === 'ai' ? 'bg-slate-700 text-white shadow-md' : 'text-slate-500'}`}><Sparkles size={16} /> IA</button></div>
                     
                     {activeTab === 'diet' && (
                         <div className="space-y-4">
                             {result.meals.map((meal, idx) => (
-                                <div key={idx} className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-5">
+                                <div key={idx} className="bg-slate-800/40 border border-slate-700/50 hover:border-slate-600 rounded-2xl p-5 transition-colors">
                                     <div className="flex justify-between items-center mb-4"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-emerald-400 text-xs font-bold">{meal.time.split(':')[0]}h</div><span className="font-bold text-white">{meal.name}</span></div><span className="text-xs font-bold text-slate-500 bg-slate-900 px-2 py-1 rounded-md border border-slate-700">{meal.calories} kcal</span></div>
                                     <ul className="space-y-2">{meal.items.map((item, i) => (<li key={i} className="text-sm text-slate-300 flex justify-between border-b border-slate-700/50 pb-1 last:border-0"><span>{item.name}</span><span className="text-emerald-400 font-bold">{item.displayPortion}</span></li>))}</ul>
                                 </div>
@@ -247,16 +259,16 @@ function App() {
 
         {step > 1 && (
             <div className="p-6 bg-slate-900 border-t border-slate-800 flex gap-4 relative z-20">
-                <button onClick={prevStep} aria-label="Voltar" className="p-4 rounded-xl bg-slate-800 text-slate-400 hover:text-white"><ChevronLeft /></button>
+                <button onClick={prevStep} aria-label="Voltar" className="p-4 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 border border-transparent transition-all"><ChevronLeft /></button>
                 {step === 4 ? (
                     <div className="flex-1 flex gap-2">
-                        <button onClick={handleSaveDiet} disabled={isSaving} className="bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl px-6 flex items-center gap-2 border border-slate-700">
+                        <button onClick={handleSaveDiet} disabled={isSaving} className="bg-slate-800 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl px-6 flex items-center gap-2 border border-slate-700 transition-all">
                              {isSaving ? "Salvando..." : <><Save size={18}/> Salvar</>}
                         </button>
-                        <button onClick={() => result && generatePDF(userData, result)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl py-4 flex justify-center gap-2 items-center">Baixar PDF <Check size={18}/></button>
+                        <button onClick={() => result && generatePDF(userData, result)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 items-center transition-all">Baixar PDF <Check size={18}/></button>
                     </div>
                 ) : (
-                    <button onClick={nextStep} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl py-4 flex justify-center gap-2">{step === 3 ? 'Calcular Protocolo' : 'Continuar'} <ChevronRight /></button>
+                    <button onClick={nextStep} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 transition-all">{step === 3 ? 'Calcular Protocolo' : 'Continuar'} <ChevronRight /></button>
                 )}
             </div>
         )}
