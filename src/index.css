@@ -21,6 +21,12 @@
     animation: fadeIn 0.4s ease-out forwards;
 }
 
+/* Fundo de reserva dos quadros de foto: aparece enquanto a foto carrega
+   (ou se ela falhar) para o card nunca ficar com buraco branco */
+.img-shell {
+    background-color: #1e293b;
+}
+
 /* Esconde a barra de rolagem mantendo a rolagem */
 .scrollbar-hide::-webkit-scrollbar {
     display: none;
