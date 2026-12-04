@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { Lock, Mail, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'; // Importa funções de login, cadastro e redefinição de senha
 import { auth } from '../services/firebase'; // Importa nossa conexão
+import { IMAGES } from '../data/images';
+import { SafeImg } from './SafeImg';
 
 interface LoginScreenProps {
   onLogin: () => void;
@@ -88,9 +90,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-emerald-600/20 rounded-full blur-[120px] animate-pulse"></div>
-      <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-green-600/20 rounded-full blur-[120px] animate-pulse"></div>
+    <div className="min-h-screen bg-slate-950 flex relative overflow-hidden">
+      {/* Painel com foto — só em telas grandes */}
+      <div className="hidden lg:flex lg:w-1/2 relative img-shell">
+        <SafeImg src={IMAGES.loginHero} alt="Prato saudável com ovos, abacate e legumes" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
+        <div className="relative z-10 mt-auto p-10">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-green-500 mb-5 shadow-lg shadow-emerald-500/30">
+            <ShieldCheck size={28} className="text-white" />
+          </div>
+          <h1 className="text-4xl font-black text-white leading-tight">Dieta Personalizada</h1>
+          <p className="text-slate-300 mt-3 text-lg leading-relaxed max-w-md">Monte dietas e treinos sob medida em minutos — com cálculo automático, troca de alimentos e ajuda da IA em cada passo.</p>
+          <div className="flex gap-2 mt-6 flex-wrap">
+            <span className="text-xs font-bold bg-white/10 border border-white/15 text-white px-3 py-1.5 rounded-full">Cálculo automático</span>
+            <span className="text-xs font-bold bg-white/10 border border-white/15 text-white px-3 py-1.5 rounded-full">Troca de alimentos</span>
+            <span className="text-xs font-bold bg-white/10 border border-white/15 text-white px-3 py-1.5 rounded-full">Assistente de IA</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Coluna do formulário */}
+      <div className="flex-1 flex flex-col items-center justify-center p-4 relative z-10">
+        {/* Banner com foto no celular */}
+        <div className="w-full max-w-md h-44 rounded-3xl overflow-hidden relative mb-5 lg:hidden img-shell">
+          <SafeImg src={IMAGES.loginHero} alt="Prato saudável com ovos, abacate e legumes" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 to-transparent"></div>
+          <p className="absolute bottom-3 left-4 text-white font-black text-xl">Dieta Personalizada</p>
+        </div>
 
       <div className="w-full max-w-md bg-slate-900/50 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl relative z-10">
         <div className="text-center mb-8">
@@ -176,6 +202,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             {mode === 'login' ? 'Não tem conta? Criar uma' : 'Já tem conta? Entrar'}
           </button>
         </form>
+      </div>
       </div>
     </div>
   );
