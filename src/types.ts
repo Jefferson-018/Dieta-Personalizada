@@ -1,3 +1,11 @@
+// Perfil de saúde e movimento: a IA usa para adaptar dieta e treino.
+// Preenchido no passo 1 (objetivo) e enviado em todas as conversas com a IA.
+export interface HealthProfile {
+  dietary: string[]; // ex.: 'Sem lactose', 'Sem glúten', 'Vegetariano'
+  allergies: string; // texto livre
+  pain: string; // dor, lesão ou limitação de movimento (texto livre)
+}
+
 export interface UserData {
   name: string;
   goal: 'loss' | 'maintain' | 'mass';
