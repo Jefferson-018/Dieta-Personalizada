@@ -1,5 +1,3 @@
-// src/types.ts
-
 export interface UserData {
   name: string;
   goal: 'loss' | 'maintain' | 'mass';
@@ -10,6 +8,13 @@ export interface UserData {
   activityLevel: 'sedentary' | 'light' | 'moderate' | 'active' | 'veryActive';
 }
 
+// Função do alimento no prato: a troca de um item só pode ser feita
+// por outro alimento da MESMA função (proteína por proteína, etc.),
+// igual às tabelas de substituição usadas por nutricionistas.
+export type FoodRole = 'protein' | 'carb' | 'fruit' | 'dairy' | 'fat' | 'bean' | 'veg';
+
+export type MealId = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+
 export interface FoodItem {
   id?: number;
   name: string;
@@ -18,9 +23,25 @@ export interface FoodItem {
   tags?: string[];
   obs?: string;
   displayPortion?: string;
+  // Classificação: função do alimento e em quais refeições ele faz sentido.
+  role?: FoodRole;
+  meals?: MealId[];
+  // Medida caseira da porção (ex.: 'fatia', 'colher de sopa') e gramas por unidade.
+  unit?: string;
+  unitGrams?: number;
+  // Porção máxima realista em gramas (evita ex.: 400g de requeijão).
+  maxGrams?: number;
+  // Preenchidos na montagem do plano:
+  portionGrams?: number;
+  itemCalories?: number;
+  // Função e fração das calorias da refeição que este item ocupa
+  // (usado para trocar o item mantendo o equilíbrio da refeição).
+  slotRoles?: FoodRole[];
+  slotShare?: number;
 }
 
 export interface Meal {
+  id?: MealId;
   name: string;
   time: string;
   calories: number;
