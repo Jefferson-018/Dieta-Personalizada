@@ -4,7 +4,7 @@ import { useDietCalculator } from './hooks/useDietCalculator';
 import { LoginScreen } from './components/LoginScreen';
 import { Dashboard } from './components/Dashboard'; // <--- NOVO
 import { generatePDF } from './utils/generatePDF'; 
-import { db, auth, getCurrentUserProfile } from './services/firebase'; // <--- NOVO
+import { db, auth, getCurrentUserProfile, resolveUserByEmail } from './services/firebase'; // <--- NOVO
 import { signOut, User } from 'firebase/auth';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
 import { foodDatabase, ROLE_LABELS, MEAL_LABELS } from './data/database';
@@ -45,9 +45,12 @@ function App() {
       }));
   };
 
-  const [userData, setUserData] = useState<UserData>({ 
-      name: '', goal: 'loss', weight: '', height: '', age: '', sex: 'male', activityLevel: 'moderate' 
+  const [userData, setUserData] = useState<UserData>({
+      name: '', goal: 'loss', weight: '', height: '', age: '', sex: 'male', activityLevel: 'moderate'
   });
+
+  // Fase 1 — e-mail do paciente da dieta (preenchido pelo profissional).
+  const [patientEmail, setPatientEmail] = useState('');
 
   const { calculate, result, swapItem, swapOptions } = useDietCalculator();
 
@@ -68,22 +71,44 @@ function App() {
   };
 
   // FUNÇÃO DE SALVAR NO FIREBASE
+  // Fase 1 — a dieta salva carrega o dono (paciente, resolvido pelo e-mail)
+  // e o profissional que criou. Sem dono, a dieta fica visível só para admin.
   const handleSaveDiet = async () => {
       if (!result) return;
       setIsSaving(true);
       try {
+          let ownerId = user?.uid || '';
+          let ownerEmail = user?.email || '';
+          let patientWithoutAccount = false;
+          const targetEmail = (patientEmail || '').trim().toLowerCase();
+          if (targetEmail && targetEmail !== (user?.email || '').toLowerCase()) {
+              const patient = await resolveUserByEmail(targetEmail);
+              if (patient) {
+                  ownerId = patient.uid;
+                  ownerEmail = patient.email;
+              } else {
+                  patientWithoutAccount = true;
+              }
+          }
           await addDoc(collection(db, "diets"), {
               userData,
               healthProfile,
               result,
               selectedFoods,
-              createdAt: serverTimestamp()
+              ownerId,
+              ownerEmail,
+              professionalId: user?.uid || '',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
           });
-          alert("Paciente salvo com sucesso!");
+          alert(patientWithoutAccount
+              ? "Dieta salva! O paciente ainda não tem conta — peça para criar com este e-mail: " + targetEmail
+              : "Paciente salvo com sucesso!");
           setCurrentView('dashboard'); // Volta pro painel
           setStep(1); // Reseta a calculadora
           setUserData({ name: '', goal: 'loss', weight: '', height: '', age: '', sex: 'male', activityLevel: 'moderate' });
           setSelectedFoods([]);
+          setPatientEmail('');
       } catch (e) {
           console.error("Erro ao salvar", e);
           alert("Erro ao salvar. Tente novamente.");
@@ -281,6 +306,19 @@ function App() {
                     <div className="space-y-1">
                         <label className="text-xs font-bold text-slate-500 ml-1">NOME COMPLETO</label>
                         <input type="text" name="name" value={userData.name} onChange={handleInput} placeholder="Ex: João Silva" className="w-full bg-slate-800/50 border border-slate-700 rounded-xl p-4 text-white text-lg font-bold outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all" />
+                    </div>
+                    {/* Fase 1 — e-mail do paciente: o profissional informa para vincular a dieta à conta do paciente. Para o paciente, o campo vem travado com o próprio e-mail. */}
+                    <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-500 ml-1">E-MAIL DO PACIENTE</label>
+                        <input
+                            type="email"
+                            value={profile?.role === 'professional' ? patientEmail : (user?.email || '')}
+                            onChange={(e) => setPatientEmail(e.target.value)}
+                            disabled={profile?.role !== 'professional'}
+                            placeholder={profile?.role === 'professional' ? 'E-mail da conta do paciente (opcional)' : ''}
+                            className="w-full bg-slate-800/50 border border-slate-700 rounded-xl p-4 text-white text-sm font-medium outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all disabled:opacity-60"
+                        />
+                        <p className="text-[11px] text-slate-500 leading-relaxed">A dieta fica vinculada a este e-mail. Se o paciente ainda não tiver conta, peça para criar uma com este e-mail.</p>
                     </div>
                     <div className="grid grid-cols-2 gap-4 bg-slate-800 p-1 rounded-xl border border-slate-700">{['male', 'female'].map(s => (<button key={s} onClick={() => handleOptionSelect('sex', s)} className={`py-3 rounded-lg text-sm font-bold transition-all ${userData.sex === s ? 'bg-slate-700 text-white shadow-lg' : 'text-slate-500'}`}>{s === 'male' ? 'Homem' : 'Mulher'}</button>))}</div>
                     <div className="grid grid-cols-2 gap-4">

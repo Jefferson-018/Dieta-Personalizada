@@ -1,30 +1,57 @@
 // src/components/Dashboard.tsx
 import React, { useEffect, useState } from 'react';
-import { db } from '../services/firebase'; 
-import { collection, getDocs, orderBy, query } from 'firebase/firestore'; 
-import { generatePDF } from '../utils/generatePDF'; 
-import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell } from 'lucide-react';
-import { DietResult, UserData } from '../types';
+import { db } from '../services/firebase';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { generatePDF } from '../utils/generatePDF';
+import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check } from 'lucide-react';
+import { DietResult, UserData, SavedDiet, UserProfile } from '../types';
 import { IMAGES } from '../data/images';
 import { SafeImg } from './SafeImg';
+import { User as FirebaseUser } from 'firebase/auth';
 
 interface DashboardProps {
+  user: FirebaseUser | null;
+  profile: UserProfile | null;
   onNewDiet: () => void;
   onLogout: () => void;
+  onProgress?: () => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, onLogout, onProgress }) => {
   const [loading, setLoading] = useState(true);
-  const [diets, setDiets] = useState<any[]>([]);
+  const [diets, setDiets] = useState<SavedDiet[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [codeCopied, setCodeCopied] = useState(false);
+
+  const role = profile?.role ?? 'patient';
+  const title = role === 'admin' ? 'Todas as dietas' : role === 'professional' ? 'Painel do Especialista' : 'Minhas dietas';
+  const subtitle = role === 'admin'
+    ? 'Você vê todas as dietas, incluindo as antigas sem dono.'
+    : role === 'professional'
+      ? 'Gerencie seus pacientes e protocolos.'
+      : 'Suas dietas e treinos em um só lugar.';
 
   useEffect(() => {
     const fetchDiets = async () => {
       try {
         const dietCollection = collection(db, "diets");
-        const q = query(dietCollection, orderBy("createdAt", "desc"));
+        // Fase 1 — isolamento por papel: cada um só busca as dietas que pode ver.
+        // A ordenação é feita no cliente para não exigir índice composto no Firestore.
+        let q;
+        if (role === 'admin') {
+          q = query(dietCollection);
+        } else if (role === 'professional') {
+          q = query(dietCollection, where("professionalId", "==", user?.uid || ''));
+        } else {
+          q = query(dietCollection, where("ownerId", "==", user?.uid || ''));
+        }
         const snapshot = await getDocs(q);
-        const dietList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const dietList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SavedDiet));
+        dietList.sort((a, b) => {
+          const ta = a.createdAt?.seconds ?? 0;
+          const tb = b.createdAt?.seconds ?? 0;
+          return tb - ta;
+        });
         setDiets(dietList);
       } catch (error) {
         console.error("Erro ao buscar dietas:", error);
@@ -34,16 +61,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
     };
 
     fetchDiets();
-  }, []);
+  }, [role, user?.uid]);
 
-  const filteredDiets = diets.filter(d => 
+  const filteredDiets = diets.filter(d =>
     d.userData.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const copyProfessionalCode = async () => {
+    if (!user?.uid) return;
+    try {
+      await navigator.clipboard.writeText(user.uid);
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2000);
+    } catch (e) {
+      console.error("Erro ao copiar código", e);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 p-6 font-sans text-slate-200">
       <div className="max-w-5xl mx-auto space-y-8">
-        
+
         {/* Header do Painel */}
         <div className="relative overflow-hidden rounded-3xl border border-white/5">
             <SafeImg src={IMAGES.dashboardBanner} alt="Bowl saudável com legumes e vegetais" className="absolute inset-0 w-full h-full object-cover" />
@@ -53,11 +91,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
                 <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25 shrink-0"><Dumbbell size={22} /></div>
                 <div>
                     <span className="text-[11px] font-bold tracking-[0.18em] text-emerald-500 uppercase">Dieta Personalizada</span>
-                    <h1 className="text-2xl font-bold tracking-tight text-white leading-tight">Painel do Especialista</h1>
-                    <p className="text-slate-400 text-sm">Gerencie seus pacientes e protocolos.</p>
+                    <h1 className="text-2xl font-bold tracking-tight text-white leading-tight">{title}</h1>
+                    <p className="text-slate-400 text-sm">{subtitle}</p>
                 </div>
             </div>
-            <div className="flex gap-3">
+            <div className="flex gap-3 flex-wrap">
+                {onProgress && (
+                    <button onClick={onProgress} className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-white font-bold flex items-center gap-2 transition-all border border-slate-700">
+                        <TrendingUp size={20} /> {role === 'professional' ? 'Evolução dos pacientes' : 'Minha Evolução'}
+                    </button>
+                )}
                 {/* CORREÇÃO AQUI: Adicionado aria-label="Sair" */}
                 <button onClick={onLogout} aria-label="Sair" className="p-3 rounded-xl bg-slate-800 text-slate-400 hover:text-red-400 hover:border-red-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 transition-colors border border-slate-700">
                     <LogOut size={20} />
@@ -69,12 +112,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
             </div>
         </div>
 
+        {/* Código do profissional — o paciente usa este código para se vincular */}
+        {role === 'professional' && user?.uid && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-slate-500 uppercase">Seu código de profissional</p>
+                    <p className="text-sm text-slate-300 font-mono truncate mt-1">{user.uid}</p>
+                    <p className="text-xs text-slate-500 mt-1">Compartilhe este código com seus pacientes para vincular as dietas a você.</p>
+                </div>
+                <button onClick={copyProfessionalCode} className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-bold flex items-center gap-2 transition-all shrink-0">
+                    {codeCopied ? <><Check size={16} className="text-emerald-400" /> Copiado</> : <><Copy size={16} /> Copiar código</>}
+                </button>
+            </div>
+        )}
+
         {/* Barra de Pesquisa */}
         <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
-            <input 
-                type="text" 
-                placeholder="Buscar paciente por nome..." 
+            <input
+                type="text"
+                placeholder="Buscar paciente por nome..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl py-4 pl-12 pr-4 text-white placeholder-slate-500 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition-all"
@@ -102,16 +159,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewDiet, onLogout }) => 
                         <div className="p-5">
                         <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                              {/* CORREÇÃO AQUI: Adicionado aria-label="Baixar PDF" */}
-                             <button 
+                             <button
                                 onClick={() => generatePDF(diet.userData as UserData, diet.result as DietResult)}
                                 aria-label="Baixar PDF"
-                                className="bg-emerald-600 text-white p-2 rounded-lg shadow-lg hover:scale-110 transition-transform" 
+                                className="bg-emerald-600 text-white p-2 rounded-lg shadow-lg hover:scale-110 transition-transform"
                                 title="Baixar PDF Novamente"
                              >
                                 <FileText size={18} />
                              </button>
                         </div>
-                        
+
                         <div className="flex items-center gap-3 mb-4">
                             <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-emerald-500 font-bold border border-slate-700">
                                 {diet.userData.name.charAt(0).toUpperCase()}
