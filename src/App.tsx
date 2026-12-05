@@ -4,12 +4,17 @@ import { useDietCalculator } from './hooks/useDietCalculator';
 import { LoginScreen } from './components/LoginScreen';
 import { Dashboard } from './components/Dashboard'; // <--- NOVO
 import { Progress } from './components/Progress'; // Fase 1 — acompanhamento
+import { MealBuilder, normalizeText } from './components/MealBuilder'; // Fase 2 — refeição livre e busca
+import { ShoppingList } from './components/ShoppingList'; // Fase 2 — lista de compras
+import { WorkoutTracker } from './components/WorkoutTracker'; // Fase 2 — treino com progressão
+import { Gamification } from './components/Gamification'; // Fase 2 — conquistas
+import { Reminders } from './components/Reminders'; // Fase 2 — lembretes
 import { generatePDF } from './utils/generatePDF'; 
 import { db, auth, getCurrentUserProfile, resolveUserByEmail } from './services/firebase'; // <--- NOVO
 import { signOut, User } from 'firebase/auth';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
 import { foodDatabase, ROLE_LABELS, MEAL_LABELS } from './data/database';
-import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw, Beef, Wheat, Droplet, Droplets } from 'lucide-react';
+import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw, Beef, Wheat, Droplet, Droplets, Search, X } from 'lucide-react';
 import { UserData, FoodRole, HealthProfile, UserProfile } from './types';
 import { AIChat } from './components/AIChat';
 import { AIAssistant } from './components/AIAssistant';
@@ -21,7 +26,7 @@ function App() {
   // Fase 1 — usuário logado e perfil (papel) guardados no App.
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator' | 'progress'>('dashboard'); // Controla a tela
+  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator' | 'progress' | 'mealBuilder' | 'shopping' | 'workout' | 'rewards' | 'reminders'>('dashboard'); // Controla a tela
   
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false); // Loading do salvamento
@@ -29,6 +34,8 @@ function App() {
   const [step, setStep] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<'diet' | 'workout' | 'ai'>('diet');
   const [selectedFoods, setSelectedFoods] = useState<number[]>([]);
+  // Fase 2 — busca por nome no passo 3 (preferências).
+  const [foodSearch, setFoodSearch] = useState('');
   const [healthProfile, setHealthProfile] = useState<HealthProfile>({ dietary: [], allergies: '', pain: '' });
 
   // Nomes dos alimentos que a pessoa curtiu — a IA usa como ponto de partida
@@ -189,12 +196,37 @@ function App() {
 
   // 2. DASHBOARD (PAINEL)
   if (currentView === 'dashboard') {
-      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} onProgress={() => setCurrentView('progress')} />;
+      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} onProgress={() => setCurrentView('progress')} onMealBuilder={() => setCurrentView('mealBuilder')} onShopping={() => setCurrentView('shopping')} onWorkout={() => setCurrentView('workout')} onRewards={() => setCurrentView('rewards')} onReminders={() => setCurrentView('reminders')} />;
   }
 
   // 2b. EVOLUÇÃO (ACOMPANHAMENTO)
   if (currentView === 'progress') {
       return <Progress user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2c. FASE 2 — montar refeição livre
+  if (currentView === 'mealBuilder') {
+      return <MealBuilder user={user} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2d. FASE 2 — lista de compras da semana
+  if (currentView === 'shopping') {
+      return <ShoppingList result={result} user={user} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2e. FASE 2 — treino com progressão
+  if (currentView === 'workout') {
+      return <WorkoutTracker user={user} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2f. FASE 2 — conquistas e gamificação
+  if (currentView === 'rewards') {
+      return <Gamification user={user} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2g. FASE 2 — lembretes
+  if (currentView === 'reminders') {
+      return <Reminders user={user} result={result} onBack={() => setCurrentView('dashboard')} />;
   }
 
   // 3. LOADING CALCULADORA
@@ -352,8 +384,30 @@ function App() {
                         <p className="text-xs text-emerald-200/80 leading-relaxed">Selecione o que o aluno gosta em cada grupo. Cada alimento só aparece nas refeições indicadas nele — e depois dá para trocar qualquer item do plano por outro da mesma função.</p>
                     </div>
 
+                    {/* Fase 2 — busca por nome: filtra os alimentos de todos os grupos. */}
+                    <div className="relative">
+                        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                        <input
+                            type="text"
+                            value={foodSearch}
+                            onChange={(e) => setFoodSearch(e.target.value)}
+                            placeholder="Buscar alimento por nome..."
+                            aria-label="Buscar alimento por nome"
+                            className="w-full bg-slate-800/50 border border-slate-700 rounded-xl pl-10 pr-10 py-3 text-white text-sm outline-none focus:border-emerald-500"
+                        />
+                        {foodSearch && (
+                            <button onClick={() => setFoodSearch('')} aria-label="Limpar busca" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
+                                <X size={18} />
+                            </button>
+                        )}
+                    </div>
+
                     {ROLE_GROUPS.map((group) => {
-                        const foods = foodDatabase.filter(f => f.role === group.role);
+                        const term = normalizeText(foodSearch);
+                        const foods = foodDatabase
+                            .filter(f => f.role === group.role)
+                            .filter(f => term === '' || normalizeText(f.name).includes(term));
+                        if (foods.length === 0) return null;
                         const selectedCount = foods.filter(f => f.id && selectedFoods.includes(f.id)).length;
                         return (
                         <div key={group.role} className="space-y-3">
@@ -385,6 +439,9 @@ function App() {
                         </div>
                         );
                     })}
+                    {foodSearch.trim() !== '' && ROLE_GROUPS.every(g => foodDatabase.filter(f => f.role === g.role).filter(f => normalizeText(f.name).includes(normalizeText(foodSearch))).length === 0) && (
+                        <p className="text-sm text-slate-500 text-center py-6">Nenhum alimento encontrado para "{foodSearch}".</p>
+                    )}
                 </div>
             )}
             
@@ -461,6 +518,10 @@ function App() {
                                  suggestions={['Adapte o treino para a minha dor', 'Não consigo agachar, o que fazer no lugar?', 'Quero um treino sem impacto para hoje']}
                                  userId={user?.uid}
                              />
+                             {/* Fase 2 — registrar o treino com carga, repetições e progressão. */}
+                             <button onClick={() => setCurrentView('workout')} className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-2 transition-all">
+                                 <Dumbbell size={18} /> Registrar treino de hoje
+                             </button>
                              {result.workoutPlan.map((workout, idx) => (<div key={idx} className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden"><div className="relative h-28 img-shell"><SafeImg src={IMAGES.workout} alt="Treino com barra na academia" className="absolute inset-0 w-full h-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent"></div><h4 className="absolute bottom-3 left-4 font-bold text-white flex items-center gap-2"><Dumbbell size={18} className="text-emerald-400"/> {workout.title}</h4></div><div className="divide-y divide-slate-700/50">{workout.exercises.map((ex, i) => (<div key={i} className="p-4 flex justify-between items-center"><span className="text-sm font-medium text-slate-300">{ex.name}</span><span className="text-xs font-bold text-white bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700">{ex.sets}</span></div>))}</div></div>))}
                          </div>
                     )}
@@ -482,7 +543,7 @@ function App() {
                         <button onClick={() => result && generatePDF(userData, result)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 items-center transition-all">Baixar PDF <Check size={18}/></button>
                     </div>
                 ) : (
-                    <button onClick={nextStep} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 transition-all">{step === 3 ? 'Calcular Protocolo' : 'Continuar'} <ChevronRight /></button>
+                    <button onClick={nextStep} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 items-center transition-all">{step === 3 ? 'Calcular Protocolo' : 'Continuar'} <ChevronRight /></button>
                 )}
             </div>
         )}

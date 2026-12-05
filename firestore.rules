@@ -1,4 +1,4 @@
-// Regras do Firestore — Dieta Personalizada (Fase 1)
+// Regras do Firestore — Dieta Personalizada (Fases 1 e 2)
 //
 // ATENÇÃO: este arquivo NÃO é aplicado automaticamente pelo deploy da
 // Vercel. Para valer, publique as regras no console do Firebase:
@@ -12,6 +12,9 @@
 //   Dietas antigas, sem ownerId, ficam visíveis só para o admin.
 // - progress: só o dono; o profissional vinculado e o admin leem.
 // - aiChats: só o próprio usuário.
+// - customMeals, workoutLogs (Fase 2): só o dono; o profissional
+//   vinculado e o admin leem.
+// - achievements (Fase 2): só o próprio usuário (e o admin).
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -46,6 +49,34 @@ service cloud.firestore {
 
     match /aiChats/{userId} {
       allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Fase 2 — refeições livres montadas pelo usuário.
+    match /customMeals/{docId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin() ||
+        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Fase 2 — registros de treino (carga e repetições por exercício).
+    match /workoutLogs/{docId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin() ||
+        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Fase 2 — conquistas desbloqueadas (um documento por conquista,
+    // id = userId + '_' + key).
+    match /achievements/{docId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update: if isSignedIn() && (
+        request.resource.data.userId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
     }
   }
 }

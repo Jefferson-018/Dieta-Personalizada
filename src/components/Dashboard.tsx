@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { db } from '../services/firebase';
 import { collection, getDocs, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { generatePDF } from '../utils/generatePDF';
-import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X } from 'lucide-react';
+import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X, Trophy, Bell, UtensilsCrossed } from 'lucide-react';
 import { DietResult, UserData, SavedDiet, UserProfile, FoodItem, Meal } from '../types';
 import { foodDatabase } from '../data/database';
 import { IMAGES } from '../data/images';
@@ -16,9 +16,15 @@ interface DashboardProps {
   onNewDiet: () => void;
   onLogout: () => void;
   onProgress?: () => void;
+  // Fase 2 — ferramentas.
+  onMealBuilder?: () => void;
+  onShopping?: () => void;
+  onWorkout?: () => void;
+  onRewards?: () => void;
+  onReminders?: () => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, onLogout, onProgress }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, onLogout, onProgress, onMealBuilder, onShopping, onWorkout, onRewards, onReminders }) => {
   const [loading, setLoading] = useState(true);
   const [diets, setDiets] = useState<SavedDiet[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -207,6 +213,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
     }
   };
 
+  // Fase 2 — ferramentas do painel.
+  const tools = [
+    { label: 'Montar refeição', icon: UtensilsCrossed, onClick: onMealBuilder },
+    { label: 'Lista de compras', icon: ShoppingCart, onClick: onShopping },
+    { label: 'Meu treino', icon: Dumbbell, onClick: onWorkout },
+    { label: 'Conquistas', icon: Trophy, onClick: onRewards },
+    { label: 'Lembretes', icon: Bell, onClick: onReminders },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-950 p-6 font-sans text-slate-200">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -254,6 +269,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
                 </button>
             </div>
         )}
+
+        {/* Fase 2 — ferramentas: refeição livre, lista de compras, treino, conquistas e lembretes. */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            {tools.map((tool) => {
+                const ToolIcon = tool.icon;
+                return (
+                    <button
+                        key={tool.label}
+                        onClick={tool.onClick}
+                        className="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-4 flex flex-col items-start gap-2 text-left transition-all"
+                    >
+                        <ToolIcon size={20} className="text-emerald-400" />
+                        <span className="text-sm font-bold text-white">{tool.label}</span>
+                    </button>
+                );
+            })}
+        </div>
 
         {/* Barra de Pesquisa */}
         <div className="relative">
