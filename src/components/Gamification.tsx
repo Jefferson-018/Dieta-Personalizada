@@ -13,13 +13,14 @@ import {
   ArrowLeft, Flame, Trophy, Target, Medal, Lock, Loader2, Check,
   CalendarDays, Dumbbell,
 } from 'lucide-react';
-import { ProgressEntry } from '../types';
+import { ProgressEntry, UserProfile } from '../types';
 import { User as FirebaseUser } from 'firebase/auth';
 import {
   ACHIEVEMENTS,
   WEEKLY_CHALLENGES,
   AchievementContext,
   WorkoutLog,
+  buildAchievementDoc,
   computeDayStreak,
   computeTotalWeightLost,
   computeWeekStreak,
@@ -30,6 +31,7 @@ import {
 
 interface GamificationProps {
   user: FirebaseUser | null;
+  profile?: UserProfile | null;
   onBack: () => void;
 }
 
@@ -43,7 +45,7 @@ const formatDate = (ts: any): string => {
   return d ? d.toLocaleDateString('pt-BR') : '';
 };
 
-export const Gamification: React.FC<GamificationProps> = ({ user, onBack }) => {
+export const Gamification: React.FC<GamificationProps> = ({ user, profile, onBack }) => {
   const [loading, setLoading] = useState(true);
   const [entries, setEntries] = useState<ProgressEntry[]>([]);
   const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>([]);
@@ -137,7 +139,7 @@ export const Gamification: React.FC<GamificationProps> = ({ user, onBack }) => {
         await Promise.all(newlyUnlocked.map((a) =>
           setDoc(
             doc(db, 'achievements', `${user.uid}_${a.key}`),
-            { userId: user.uid, key: a.key, earnedAt: serverTimestamp() },
+            { ...buildAchievementDoc(user.uid, a.key, profile?.companyId), earnedAt: serverTimestamp() },
             { merge: true },
           ),
         ));
@@ -151,7 +153,7 @@ export const Gamification: React.FC<GamificationProps> = ({ user, onBack }) => {
     };
     persist();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, user?.uid, ctx]);
+  }, [loading, user?.uid, profile?.companyId, ctx]);
 
   const earnedMap = new Map(earned.map((a) => [a.key, a]));
   const unlockedCount = ACHIEVEMENTS.filter((a) => earnedMap.has(a.key)).length;

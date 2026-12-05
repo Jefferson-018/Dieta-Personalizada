@@ -6,12 +6,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { db } from '../services/firebase';
 import { collection, addDoc, getDocs, query, where, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { ArrowLeft, Search, Plus, Trash2, Loader2, Check, UtensilsCrossed, Save, X } from 'lucide-react';
-import { FoodItem, MealId } from '../types';
+import { FoodItem, MealId, UserProfile } from '../types';
 import { foodDatabase, MEAL_LABELS } from '../data/database';
 import { User as FirebaseUser } from 'firebase/auth';
 
 interface MealBuilderProps {
   user: FirebaseUser | null;
+  profile?: UserProfile | null;
   onBack: () => void;
 }
 
@@ -27,6 +28,7 @@ export interface CustomMealItem {
 export interface CustomMeal {
   id?: string;
   userId: string;
+  companyId?: string | null;
   mealId: MealId;
   name: string;
   items: CustomMealItem[];
@@ -41,8 +43,10 @@ interface DraftItem {
 }
 
 // Normaliza para busca sem acento ("maca" encontra "maçã").
-export const normalizeText = (value: string): string =>
-  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// Fase 4 — a função vive em utils/text.ts para não puxar o MealBuilder
+// inteiro para o bundle inicial; aqui só é reexportada para quem já
+// importava dela.
+export { normalizeText } from '../utils/text';
 
 // Totais de um item a partir dos valores por 100g da base.
 const itemTotals = (food: FoodItem, grams: number): CustomMealItem => {
@@ -82,7 +86,7 @@ const formatDate = (ts: any): string => {
 
 const MEAL_ORDER: MealId[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 
-export const MealBuilder: React.FC<MealBuilderProps> = ({ user, onBack }) => {
+export const MealBuilder: React.FC<MealBuilderProps> = ({ user, profile, onBack }) => {
   const [mealId, setMealId] = useState<MealId>('lunch');
   const [search, setSearch] = useState('');
   const [gramsInput, setGramsInput] = useState<Record<number, string>>({});
@@ -182,6 +186,7 @@ export const MealBuilder: React.FC<MealBuilderProps> = ({ user, onBack }) => {
       const items = draft.map(d => itemTotals(d.food, d.grams));
       await addDoc(collection(db, "customMeals"), {
         userId: user.uid,
+        companyId: profile?.companyId || null,
         mealId,
         name: name.trim() || `${MEAL_LABELS[mealId]} livre`,
         items,

@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import { workoutDatabase } from '../data/database';
 import { EXERCISE_VIDEOS } from '../data/exerciseVideos';
+import { UserProfile } from '../types';
 import { User as FirebaseUser } from 'firebase/auth';
 
 interface WorkoutTrackerProps {
   user: FirebaseUser | null;
+  profile?: UserProfile | null;
   onBack: () => void;
 }
 
@@ -32,6 +34,7 @@ interface WorkoutSet {
 interface WorkoutLog {
   id?: string;
   userId: string;
+  companyId?: string | null;
   date: any;
   session: SessionKey;
   exercise: string;
@@ -78,7 +81,7 @@ const SESSION_LABELS: Record<SessionKey, string> = {
   legs: 'Treino C',
 };
 
-export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ user, onBack }) => {
+export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ user, profile, onBack }) => {
   const [selectedSession, setSelectedSession] = useState<SessionKey>('push');
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
   const [logsLoaded, setLogsLoaded] = useState(false);
@@ -217,6 +220,7 @@ export const WorkoutTracker: React.FC<WorkoutTrackerProps> = ({ user, onBack }) 
       for (const item of toSave) {
         await addDoc(collection(db, 'workoutLogs'), {
           userId: user.uid,
+          companyId: profile?.companyId || null,
           date: serverTimestamp(),
           session: selectedSession,
           exercise: item.name,
