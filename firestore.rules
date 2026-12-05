@@ -1,4 +1,4 @@
-// Regras do Firestore — Dieta Personalizada (Fases 1 e 2)
+// Regras do Firestore — Dieta Personalizada (Fases 1, 2 e 3)
 //
 // ATENÇÃO: este arquivo NÃO é aplicado automaticamente pelo deploy da
 // Vercel. Para valer, publique as regras no console do Firebase:
@@ -15,6 +15,9 @@
 // - customMeals, workoutLogs (Fase 2): só o dono; o profissional
 //   vinculado e o admin leem.
 // - achievements (Fase 2): só o próprio usuário (e o admin).
+// - companies, invites (Fase 3): só membros da empresa e o admin da
+//   empresa (dono). O admin da empresa também lê diets, progress,
+//   customMeals e workoutLogs com companyId da empresa dele.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -22,6 +25,14 @@ service cloud.firestore {
     function isSignedIn() { return request.auth != null; }
     function myRole() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role; }
     function isAdmin() { return isSignedIn() && myRole() == 'admin'; }
+
+    // Fase 3 — admin da empresa (dono do documento da empresa).
+    function isCompanyAdmin(companyId) {
+      return isSignedIn() && get(/databases/$(database)/documents/companies/$(companyId)).data.ownerId == request.auth.uid;
+    }
+    function myCompanyId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
 
     match /users/{userId} {
       allow read: if isSignedIn();
@@ -32,7 +43,8 @@ service cloud.firestore {
     match /diets/{dietId} {
       allow read: if isSignedIn() && (
         resource.data.ownerId == request.auth.uid ||
-        resource.data.professionalId == request.auth.uid || isAdmin());
+        resource.data.professionalId == request.auth.uid || isAdmin() ||
+        (resource.data.companyId != null && isCompanyAdmin(resource.data.companyId)));
       allow create: if isSignedIn();
       allow update, delete: if isSignedIn() && (
         resource.data.ownerId == request.auth.uid ||
@@ -42,7 +54,8 @@ service cloud.firestore {
     match /progress/{docId} {
       allow read: if isSignedIn() && (
         resource.data.userId == request.auth.uid || isAdmin() ||
-        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid);
+        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid ||
+        (resource.data.companyId != null && isCompanyAdmin(resource.data.companyId)));
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
@@ -55,7 +68,8 @@ service cloud.firestore {
     match /customMeals/{docId} {
       allow read: if isSignedIn() && (
         resource.data.userId == request.auth.uid || isAdmin() ||
-        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid);
+        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid ||
+        (resource.data.companyId != null && isCompanyAdmin(resource.data.companyId)));
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
@@ -64,7 +78,8 @@ service cloud.firestore {
     match /workoutLogs/{docId} {
       allow read: if isSignedIn() && (
         resource.data.userId == request.auth.uid || isAdmin() ||
-        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid);
+        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid ||
+        (resource.data.companyId != null && isCompanyAdmin(resource.data.companyId)));
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
@@ -77,6 +92,22 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && (
         request.resource.data.userId == request.auth.uid || isAdmin());
       allow delete: if isAdmin();
+    }
+
+    // Fase 3 — empresas (um documento por empresa, criado pelo profissional).
+    match /companies/{companyId} {
+      allow read: if isSignedIn() && (resource.data.ownerId == request.auth.uid || myCompanyId() == companyId || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Fase 3 — convites para entrar na empresa.
+    match /invites/{inviteId} {
+      allow read: if isSignedIn() && (isCompanyAdmin(resource.data.companyId) || resource.data.email == request.auth.email || isAdmin());
+      allow create: if isSignedIn() && isCompanyAdmin(request.resource.data.companyId);
+      allow update: if isSignedIn() && (isCompanyAdmin(resource.data.companyId) || isAdmin());
+      allow delete: if isSignedIn() && (isCompanyAdmin(resource.data.companyId) || isAdmin());
     }
   }
 }

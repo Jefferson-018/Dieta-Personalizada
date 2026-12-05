@@ -98,6 +98,12 @@ export interface UserProfile {
   professionalId?: string;
   professionalEmail?: string;
   createdAt?: any;
+  // Fase 3 — empresa, plano e consentimento LGPD.
+  companyId?: string;
+  companyRole?: CompanyRole;
+  planId?: PlanId;
+  consentAt?: any;
+  consentVersion?: string;
 }
 
 // Um registro de acompanhamento: peso obrigatório, medidas opcionais.
@@ -114,6 +120,8 @@ export interface ProgressEntry {
   adherence?: number; // 1 a 5, como foi a semana
   notes?: string;
   createdAt?: any;
+  // Fase 3 — empresa do usuário no momento do check-in.
+  companyId?: string;
 }
 
 // Uma mensagem da conversa com a IA (memória por usuário).
@@ -135,4 +143,47 @@ export interface SavedDiet {
   ownerEmail?: string;
   professionalId?: string;
   updatedAt?: any;
+  // Fase 3 — empresa do profissional no momento do salvamento.
+  companyId?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Fase 3 — planos, empresas, convites e LGPD
+// ---------------------------------------------------------------------------
+
+// Plano do usuário (solo) ou da empresa. 'free' é o padrão.
+export type PlanId = 'free' | 'professional' | 'business';
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  price: string;
+  description: string;
+  features: string[];
+}
+
+// Papel do usuário dentro de uma empresa.
+export type CompanyRole = 'company_admin' | 'professional' | 'employee';
+
+// Uma empresa (espaço multi-tenant). O criador é o admin da empresa.
+export interface Company {
+  id: string;
+  name: string;
+  ownerId: string;
+  planId: PlanId;
+  status: 'active';
+  createdAt?: any;
+}
+
+// Convite para entrar em uma empresa. O código tem 6 caracteres e é
+// informado no cadastro por quem foi convidado.
+export interface Invite {
+  id: string;
+  companyId: string;
+  email: string;
+  role: 'professional' | 'patient';
+  code: string;
+  status: 'pending' | 'accepted' | 'revoked';
+  createdBy: string;
+  createdAt?: any;
 }
