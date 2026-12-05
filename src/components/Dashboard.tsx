@@ -1,10 +1,11 @@
 // src/components/Dashboard.tsx
 import React, { useEffect, useState } from 'react';
 import { db } from '../services/firebase';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { generatePDF } from '../utils/generatePDF';
-import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check } from 'lucide-react';
-import { DietResult, UserData, SavedDiet, UserProfile } from '../types';
+import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X } from 'lucide-react';
+import { DietResult, UserData, SavedDiet, UserProfile, FoodItem, Meal } from '../types';
+import { foodDatabase } from '../data/database';
 import { IMAGES } from '../data/images';
 import { SafeImg } from './SafeImg';
 import { User as FirebaseUser } from 'firebase/auth';
@@ -22,6 +23,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
   const [diets, setDiets] = useState<SavedDiet[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [codeCopied, setCodeCopied] = useState(false);
+  // Fase 1 — edição da dieta salva.
+  const [editingDiet, setEditingDiet] = useState<SavedDiet | null>(null);
+  const [editedResult, setEditedResult] = useState<DietResult | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const role = profile?.role ?? 'patient';
   const title = role === 'admin' ? 'Todas as dietas' : role === 'professional' ? 'Painel do Especialista' : 'Minhas dietas';
@@ -75,6 +80,130 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
       setTimeout(() => setCodeCopied(false), 2000);
     } catch (e) {
       console.error("Erro ao copiar código", e);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // Fase 1 — edição da dieta salva e compartilhamento
+  // -------------------------------------------------------------------------
+
+  // Monta um item com porção em gramas e calorias recalculadas, igual ao
+  // cálculo do plano original (medida caseira quando o alimento tem unidade).
+  const buildEditedItem = (food: FoodItem, targetCals: number, slotRoles: string[], slotShare: number, obs: string): FoodItem => {
+    if (!food.calories || food.calories <= 0) {
+      return { ...food, obs, displayPortion: food.displayPortion || 'À vontade', portionGrams: 0, itemCalories: 0, slotRoles: slotRoles as any, slotShare };
+    }
+    let grams = Math.round((targetCals / food.calories) * 100);
+    if (food.maxGrams && grams > food.maxGrams) grams = food.maxGrams;
+    let displayPortion: string;
+    let portionGrams = grams;
+    if (food.unit && food.unitGrams) {
+      const units = Math.max(1, Math.round(grams / food.unitGrams));
+      portionGrams = units * food.unitGrams;
+      const unitLabel = units === 1 ? food.unit : (food.unitPlural || food.unit);
+      displayPortion = `${units} ${unitLabel} (${portionGrams}g)`;
+    } else {
+      displayPortion = `${grams}g`;
+    }
+    const itemCalories = Math.round((portionGrams / 100) * food.calories);
+    return { ...food, obs, displayPortion, portionGrams, itemCalories, slotRoles: slotRoles as any, slotShare };
+  };
+
+  const recalcResult = (meals: Meal[]): DietResult | null => {
+    if (!editedResult) return null;
+    const calories = meals.reduce((sum, m) => sum + m.calories, 0);
+    return { ...editedResult, meals, calories };
+  };
+
+  const openEdit = (diet: SavedDiet) => {
+    setEditingDiet(diet);
+    setEditedResult(JSON.parse(JSON.stringify(diet.result)));
+  };
+
+  // Troca um item por outro alimento da mesma função e refeição.
+  const swapSavedItem = (mealIndex: number, itemIndex: number) => {
+    if (!editedResult) return;
+    const meal = editedResult.meals[mealIndex];
+    const item = meal?.items[itemIndex];
+    if (!meal || !item || !item.slotRoles || !item.id) return;
+    const options = foodDatabase.filter(f =>
+      f.id !== item.id && f.role && item.slotRoles!.includes(f.role) && f.meals?.includes(meal.id!)
+    );
+    if (options.length === 0) return;
+    const next = options[Math.floor(Math.random() * options.length)];
+    const targetCals = (meal.requiredCals || meal.calories) * (item.slotShare || 0);
+    const newItem = buildEditedItem(next, targetCals, item.slotRoles, item.slotShare || 0, item.obs || '');
+    const meals = editedResult.meals.map((m, mi) => {
+      if (mi !== mealIndex) return m;
+      const items = m.items.map((it, ii) => (ii === itemIndex ? newItem : it));
+      return { ...m, items, calories: items.reduce((s, i) => s + (i.itemCalories ?? 0), 0) };
+    });
+    setEditedResult(recalcResult(meals));
+  };
+
+  // Altera a porção em gramas de um item e recalcula as calorias.
+  const changePortion = (mealIndex: number, itemIndex: number, grams: number) => {
+    if (!editedResult || !grams || grams <= 0) return;
+    const meal = editedResult.meals[mealIndex];
+    const item = meal?.items[itemIndex];
+    if (!meal || !item) return;
+    const finalItem: FoodItem = { ...item, portionGrams: grams, itemCalories: Math.round((grams / 100) * (item.calories || 0)) };
+    if (item.unit && item.unitGrams) {
+      const units = Math.max(1, Math.round(grams / item.unitGrams));
+      finalItem.portionGrams = units * item.unitGrams;
+      const unitLabel = units === 1 ? item.unit : (item.unitPlural || item.unit);
+      finalItem.displayPortion = `${units} ${unitLabel} (${finalItem.portionGrams}g)`;
+      finalItem.itemCalories = Math.round((finalItem.portionGrams / 100) * (item.calories || 0));
+    } else {
+      finalItem.displayPortion = `${grams}g`;
+    }
+    const meals = editedResult.meals.map((m, mi) => {
+      if (mi !== mealIndex) return m;
+      const items = m.items.map((it, ii) => (ii === itemIndex ? finalItem : it));
+      return { ...m, items, calories: items.reduce((s, i) => s + (i.itemCalories ?? 0), 0) };
+    });
+    setEditedResult(recalcResult(meals));
+  };
+
+  const saveEditedDiet = async () => {
+    if (!editingDiet || !editedResult) return;
+    setSavingEdit(true);
+    try {
+      await updateDoc(doc(db, "diets", editingDiet.id), {
+        result: editedResult,
+        updatedAt: serverTimestamp(),
+      });
+      setDiets(prev => prev.map(d => d.id === editingDiet.id ? { ...d, result: editedResult, updatedAt: new Date() as any } : d));
+      setEditingDiet(null);
+      setEditedResult(null);
+      alert("Dieta atualizada com sucesso!");
+    } catch (e) {
+      console.error("Erro ao salvar edição", e);
+      alert("Erro ao salvar a edição. Tente novamente.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  // Compartilha a dieta: usa o compartilhamento do sistema quando disponível
+  // (abre WhatsApp, e-mail etc.) ou copia um resumo em texto.
+  const shareDiet = async (diet: SavedDiet) => {
+    const mealsText = diet.result.meals.map(m =>
+      `${m.name} (${m.calories} kcal): ${m.items.map(i => `${i.name} ${i.displayPortion || ''}`).join(', ')}`
+    ).join('\n');
+    const text = `Dieta Personalizada — ${diet.userData.name}\nMeta diária: ${diet.result.calories} kcal\n\n${mealsText}\n\nVeja no app: https://dieta-personalizada-psi.vercel.app`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Dieta — ${diet.userData.name}`, text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        alert("Resumo da dieta copiado. Cole onde quiser compartilhar.");
+      } else {
+        alert(text);
+      }
+    } catch (e) {
+      // O usuário cancelou o compartilhamento — não é erro.
+      console.error("Compartilhamento cancelado ou indisponível", e);
     }
   };
 
@@ -188,10 +317,97 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
                                 <span className="text-emerald-400 font-bold">{diet.result.calories} kcal</span>
                             </div>
                         </div>
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => openEdit(diet)}
+                                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-all"
+                            >
+                                <Pencil size={15} /> Editar
+                            </button>
+                            <button
+                                onClick={() => shareDiet(diet)}
+                                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-all"
+                            >
+                                <Share2 size={15} /> Compartilhar
+                            </button>
+                        </div>
                         </div>
                     </div>
                 ))}
             </div>
+        )}
+
+        {/* Modal de edição da dieta salva */}
+        {editingDiet && editedResult && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" role="dialog" aria-label="Editar dieta">
+            <div className="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl max-h-[90vh] flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between p-5 border-b border-slate-800">
+                <div>
+                  <h2 className="font-bold text-white text-lg">Editar dieta — {editingDiet.userData.name}</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Troque a porção em gramas ou troque o item por outro da mesma função. Total atual: <span className="text-emerald-400 font-bold">{editedResult.calories} kcal</span></p>
+                </div>
+                <button onClick={() => { setEditingDiet(null); setEditedResult(null); }} aria-label="Fechar edição" className="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-white border border-slate-700">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-5 space-y-5">
+                {editedResult.meals.map((meal, mi) => (
+                  <div key={mi} className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <h3 className="font-bold text-white text-sm">{meal.name}</h3>
+                      <span className="text-xs font-bold text-emerald-400">{meal.calories} kcal</span>
+                    </div>
+                    <ul className="space-y-2">
+                      {meal.items.map((item, ii) => {
+                        const canSwap = !!item.slotRoles && item.id !== undefined;
+                        return (
+                          <li key={ii} className="bg-slate-800/50 border border-slate-700 rounded-xl p-3 flex items-center gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-bold text-slate-200 truncate">{item.name}</p>
+                              <p className="text-xs text-slate-500">{item.displayPortion || ''} • {item.itemCalories ?? ''} kcal</p>
+                            </div>
+                            {(item.portionGrams ?? 0) > 0 && (
+                              <label className="flex items-center gap-1 text-xs text-slate-400 shrink-0">
+                                <input
+                                  type="number"
+                                  min={10}
+                                  max={1000}
+                                  defaultValue={item.portionGrams}
+                                  onBlur={(e) => { const v = Number(e.target.value); if (v > 0) changePortion(mi, ii, v); }}
+                                  className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-white text-sm font-bold outline-none focus:border-emerald-500"
+                                  aria-label={`Porção em gramas de ${item.name}`}
+                                />
+                                g
+                              </label>
+                            )}
+                            {canSwap && (
+                              <button
+                                type="button"
+                                onClick={() => swapSavedItem(mi, ii)}
+                                title="Trocar por outro alimento da mesma função"
+                                aria-label={`Trocar ${item.name}`}
+                                className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-emerald-400 hover:bg-slate-700 shrink-0"
+                              >
+                                <RefreshCw size={15} />
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              <div className="p-5 border-t border-slate-800 flex gap-3">
+                <button onClick={() => { setEditingDiet(null); setEditedResult(null); }} className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold transition-all">
+                  Cancelar
+                </button>
+                <button onClick={saveEditedDiet} disabled={savingEdit} className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all disabled:opacity-70">
+                  {savingEdit ? 'Salvando...' : 'Salvar alterações'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
