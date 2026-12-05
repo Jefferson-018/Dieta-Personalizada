@@ -9,6 +9,7 @@ import { ArrowLeft, Search, Plus, Trash2, Loader2, Check, UtensilsCrossed, Save,
 import { FoodItem, MealId, UserProfile } from '../types';
 import { foodDatabase, MEAL_LABELS } from '../data/database';
 import { User as FirebaseUser } from 'firebase/auth';
+import { normalizeText } from '../utils/text'; // busca sem acento ("maca" encontra "maçã")
 
 interface MealBuilderProps {
   user: FirebaseUser | null;
@@ -41,12 +42,6 @@ interface DraftItem {
   food: FoodItem;
   grams: number;
 }
-
-// Normaliza para busca sem acento ("maca" encontra "maçã").
-// Fase 4 — a função vive em utils/text.ts para não puxar o MealBuilder
-// inteiro para o bundle inicial; aqui só é reexportada para quem já
-// importava dela.
-export { normalizeText } from '../utils/text';
 
 // Totais de um item a partir dos valores por 100g da base.
 const itemTotals = (food: FoodItem, grams: number): CustomMealItem => {

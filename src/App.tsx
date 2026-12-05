@@ -2,11 +2,22 @@
 import React, { useState, lazy, Suspense } from 'react';
 import { useDietCalculator } from './hooks/useDietCalculator';
 import { LoginScreen } from './components/LoginScreen';
+import { normalizeText } from './utils/text'; // usado no passo 3 da calculadora
+import { db, auth, getCurrentUserProfile, resolveUserByEmail } from './services/firebase';
+import { signOut, User } from 'firebase/auth';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { foodDatabase, ROLE_LABELS, MEAL_LABELS } from './data/database';
+import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw, Beef, Wheat, Droplet, Droplets, Search, X } from 'lucide-react';
+import { UserData, FoodRole, HealthProfile, UserProfile } from './types';
+import { AIChat } from './components/AIChat';
+import { AIAssistant } from './components/AIAssistant';
+import { IMAGES } from './data/images';
+import { SafeImg } from './components/SafeImg';
+
 // Fase 4 — telas secundárias carregadas sob demanda (code splitting):
 // só entram no bundle quando o usuário abre a tela. LoginScreen e o
 // wizard da calculadora continuam carregados de imediato.
-import { normalizeText } from './utils/text'; // usado no passo 3 da calculadora
-const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: m.Dashboard }))); // <--- NOVO
+const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: m.Dashboard })));
 const Progress = lazy(() => import('./components/Progress').then(m => ({ default: m.Progress }))); // Fase 1 — acompanhamento
 const MealBuilder = lazy(() => import('./components/MealBuilder').then(m => ({ default: m.MealBuilder }))); // Fase 2 — refeição livre e busca
 const ShoppingList = lazy(() => import('./components/ShoppingList').then(m => ({ default: m.ShoppingList }))); // Fase 2 — lista de compras
@@ -20,16 +31,6 @@ const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy').then(m => 
 const HealthDashboard = lazy(() => import('./components/HealthDashboard').then(m => ({ default: m.HealthDashboard }))); // Fase 4 — saúde do app
 // Fase 4 — o PDF (jsPDF) só é carregado quando o usuário pede o download:
 // o import de generatePDF virou dinâmico no botão "Baixar PDF".
-import { db, auth, getCurrentUserProfile, resolveUserByEmail } from './services/firebase'; // <--- NOVO
-import { signOut, User } from 'firebase/auth';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
-import { foodDatabase, ROLE_LABELS, MEAL_LABELS } from './data/database';
-import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw, Beef, Wheat, Droplet, Droplets, Search, X } from 'lucide-react';
-import { UserData, FoodRole, HealthProfile, UserProfile } from './types';
-import { AIChat } from './components/AIChat';
-import { AIAssistant } from './components/AIAssistant';
-import { IMAGES } from './data/images';
-import { SafeImg } from './components/SafeImg';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
