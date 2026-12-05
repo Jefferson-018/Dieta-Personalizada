@@ -2,8 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '../services/firebase';
 import { collection, getDocs, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { generatePDF } from '../utils/generatePDF';
-import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X, Trophy, Bell, UtensilsCrossed, ShoppingCart, Building2, CreditCard, ShieldCheck } from 'lucide-react';
+import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X, Trophy, Bell, UtensilsCrossed, ShoppingCart, Building2, CreditCard, ShieldCheck, Activity } from 'lucide-react';
 import { DietResult, UserData, SavedDiet, UserProfile, FoodItem, Meal } from '../types';
 import { foodDatabase } from '../data/database';
 import { IMAGES } from '../data/images';
@@ -27,9 +26,11 @@ interface DashboardProps {
   onPlans?: () => void;
   onAccount?: () => void;
   onPrivacy?: () => void;
+  // Fase 4 — saúde do app (só admin).
+  onHealth?: () => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, onLogout, onProgress, onMealBuilder, onShopping, onWorkout, onRewards, onReminders, onCompany, onPlans, onAccount, onPrivacy }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, onLogout, onProgress, onMealBuilder, onShopping, onWorkout, onRewards, onReminders, onCompany, onPlans, onAccount, onPrivacy, onHealth }) => {
   const [loading, setLoading] = useState(true);
   const [diets, setDiets] = useState<SavedDiet[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -196,6 +197,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
     }
   };
 
+  // Fase 4 — PDF da dieta: o jsPDF só é carregado quando o usuário pede o download.
+  const downloadDietPDF = async (diet: SavedDiet) => {
+      const { generatePDF } = await import('../utils/generatePDF');
+      generatePDF(diet.userData as UserData, diet.result as DietResult);
+  };
+
   // Compartilha a dieta: usa o compartilhamento do sistema quando disponível
   // (abre WhatsApp, e-mail etc.) ou copia um resumo em texto.
   const shareDiet = async (diet: SavedDiet) => {
@@ -256,6 +263,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
                 {onProgress && (
                     <button onClick={onProgress} className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-white font-bold flex items-center gap-2 transition-all border border-slate-700">
                         <TrendingUp size={20} /> {role === 'professional' ? 'Evolução dos pacientes' : 'Minha Evolução'}
+                    </button>
+                )}
+                {/* Fase 4 — saúde do app: só aparece para admin. */}
+                {role === 'admin' && onHealth && (
+                    <button onClick={onHealth} className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-white font-bold flex items-center gap-2 transition-all border border-slate-700">
+                        <Activity size={20} /> Saúde do app
                     </button>
                 )}
                 {/* CORREÇÃO AQUI: Adicionado aria-label="Sair" */}
@@ -353,7 +366,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
                         <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                              {/* CORREÇÃO AQUI: Adicionado aria-label="Baixar PDF" */}
                              <button
-                                onClick={() => generatePDF(diet.userData as UserData, diet.result as DietResult)}
+                                onClick={() => downloadDietPDF(diet)}
                                 aria-label="Baixar PDF"
                                 className="bg-emerald-600 text-white p-2 rounded-lg shadow-lg hover:scale-110 transition-transform"
                                 title="Baixar PDF Novamente"

@@ -161,23 +161,24 @@ export const CompanyDashboard: React.FC<CompanyDashboardProps> = ({ user, profil
             : null
         );
 
-        // Desafios ativos: conquistas da empresa na semana. As regras do
-        // Firestore da Fase 3 não liberam a leitura de conquistas de outros
-        // membros para o admin da empresa — se a leitura falhar, mostra
-        // "Sem dados ainda" em vez de inventar um número.
+        // Desafios ativos: conquistas da empresa na semana, contadas
+        // direto pela empresa (where companyId == companyId). Só a
+        // contagem é usada — nenhum dado individual é exposto. A regra
+        // do Firestore (Fase 4) libera a leitura de conquistas da
+        // empresa para o admin dela — se a leitura falhar, mostra
+        // "Sem dados ainda" em vez de inventar um número. O filtro
+        // dos últimos 7 dias é feito no cliente para não exigir índice
+        // composto no Firestore.
         try {
+          const snap = await getDocs(
+            query(collection(db, 'achievements'), where('companyId', '==', companyId))
+          );
           let total = 0;
-          for (let i = 0; i < employeeIds.length; i += 10) {
-            const batch = employeeIds.slice(i, i + 10);
-            const snap = await getDocs(
-              query(collection(db, 'achievements'), where('userId', 'in', batch))
-            );
-            for (const d of snap.docs) {
-              const earnedAt = toDate((d.data() as any).earnedAt);
-              if (earnedAt && earnedAt.getTime() >= weekStart) total++;
-            }
+          for (const d of snap.docs) {
+            const earnedAt = toDate((d.data() as any).earnedAt);
+            if (earnedAt && earnedAt.getTime() >= weekStart) total++;
           }
-          setActiveChallenges(total);
+          setActiveChallenges(total > 0 ? total : null);
         } catch (e) {
           console.error('Conquistas da empresa indisponíveis:', e);
           setActiveChallenges(null);
