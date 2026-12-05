@@ -36,6 +36,9 @@ interface CompanyDashboardProps {
   user: FirebaseUser | null;
   profile: UserProfile | null;
   onBack: () => void;
+  // Fase 4 — recarrega o perfil no App depois de criar a empresa, para
+  // o companyId passar a valer sem precisar sair e entrar de novo.
+  onProfileRefresh?: () => Promise<void>;
 }
 
 const toDate = (value: any): Date | null => {
@@ -48,7 +51,7 @@ const toDate = (value: any): Date | null => {
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-export const CompanyDashboard: React.FC<CompanyDashboardProps> = ({ user, profile, onBack }) => {
+export const CompanyDashboard: React.FC<CompanyDashboardProps> = ({ user, profile, onBack, onProfileRefresh }) => {
   const [loading, setLoading] = useState(true);
   const [company, setCompany] = useState<Company | null>(null);
   const [members, setMembers] = useState<UserProfile[]>([]);
@@ -210,6 +213,10 @@ export const CompanyDashboard: React.FC<CompanyDashboardProps> = ({ user, profil
     try {
       const id = await createCompany(companyName.trim(), user.uid);
       setLocalCompanyId(id);
+      // Fase 4 — atualiza o perfil no App para o companyId valer já.
+      if (onProfileRefresh) {
+        try { await onProfileRefresh(); } catch { /* o perfil antigo continua valendo */ }
+      }
       setMessage('Empresa criada. Você é o administrador dela.');
     } catch (err) {
       console.error('Erro ao criar empresa:', err);
