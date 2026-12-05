@@ -16,6 +16,8 @@ interface AIAssistantProps {
   title: string;
   subtitle: string;
   suggestions: string[];
+  // Fase 1 — memória da IA: o uid é repassado ao AIChat.
+  userId?: string | null;
 }
 
 export const AIAssistant: React.FC<AIAssistantProps> = ({
@@ -27,6 +29,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   title,
   subtitle,
   suggestions,
+  userId,
 }) => {
   const [open, setOpen] = useState(false);
 
@@ -59,6 +62,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
             selectedFoodNames={selectedFoodNames}
             step={step}
             suggestions={suggestions}
+            userId={userId}
           />
         </div>
       )}

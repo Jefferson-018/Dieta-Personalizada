@@ -1,9 +1,11 @@
 // src/components/AIChat.tsx
-import React, { useState } from 'react';
-import { Send, Sparkles, AlertTriangle } from 'lucide-react';
-import { UserData, DietResult, HealthProfile } from '../types';
+import React, { useState, useEffect } from 'react';
+import { Send, Sparkles, AlertTriangle, Trash2 } from 'lucide-react';
+import { UserData, DietResult, HealthProfile, ChatMessage } from '../types';
 import { IMAGES } from '../data/images';
 import { SafeImg } from './SafeImg';
+import { db } from '../services/firebase';
+import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -21,6 +23,9 @@ interface AIChatProps {
   // Modo compacto: usado dentro do painel AIAssistant em todos os passos.
   compact?: boolean;
   suggestions?: string[];
+  // Fase 1 — memória da IA: com o uid, a conversa é salva no Firestore
+  // (coleção aiChats) e carregada quando o usuário volta.
+  userId?: string | null;
 }
 
 const DEFAULT_INTRO =
@@ -28,6 +33,12 @@ const DEFAULT_INTRO =
 
 const COMPACT_INTRO =
   'Olá! Estou acompanhando você neste passo. Pergunte sobre objetivo, restrições, alergias, dores ou alimentos — já sei o que você preencheu até aqui.';
+
+const INTRO_MESSAGES = [DEFAULT_INTRO, COMPACT_INTRO];
+
+// As últimas 30 mensagens ficam salvas; as últimas 10 vão para a IA.
+const MAX_STORED_MESSAGES = 30;
+const MAX_HISTORY_SENT = 10;
 
 export const AIChat: React.FC<AIChatProps> = ({
   userData,
@@ -37,25 +48,97 @@ export const AIChat: React.FC<AIChatProps> = ({
   step,
   compact,
   suggestions,
+  userId,
 }) => {
+  const intro = compact ? COMPACT_INTRO : DEFAULT_INTRO;
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: compact ? COMPACT_INTRO : DEFAULT_INTRO },
+    { role: 'assistant', content: intro },
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Fase 1 — carrega o histórico salvo do usuário (ou começa com a introdução).
+  useEffect(() => {
+    if (!userId) {
+      setMessages([{ role: 'assistant', content: intro }]);
+      setHistoryLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    setHistoryLoaded(false);
+    getDoc(doc(db, "aiChats", userId))
+      .then((snap) => {
+        if (cancelled) return;
+        if (snap.exists()) {
+          const data = snap.data() as { messages?: ChatMessage[] };
+          const saved = (data.messages || []).filter(m => m && m.content);
+          if (saved.length > 0) {
+            setMessages(saved.map(m => ({ role: m.role, content: m.content })));
+          } else {
+            setMessages([{ role: 'assistant', content: intro }]);
+          }
+        } else {
+          setMessages([{ role: 'assistant', content: intro }]);
+        }
+      })
+      .catch((e) => {
+        console.error("Erro ao carregar histórico da IA", e);
+        if (!cancelled) setMessages([{ role: 'assistant', content: intro }]);
+      })
+      .finally(() => {
+        if (!cancelled) setHistoryLoaded(true);
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, compact]);
+
+  const saveHistory = async (updated: Message[]) => {
+    if (!userId) return;
+    try {
+      const toStore: ChatMessage[] = updated
+        .filter(m => !INTRO_MESSAGES.includes(m.content))
+        .slice(-MAX_STORED_MESSAGES)
+        .map(m => ({ role: m.role, content: m.content, ts: Date.now() }));
+      await setDoc(doc(db, "aiChats", userId), {
+        userId,
+        messages: toStore,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    } catch (e) {
+      console.error("Erro ao salvar histórico da IA", e);
+    }
+  };
+
+  const handleClearHistory = async () => {
+    if (!userId) return;
+    if (!window.confirm("Apagar toda a conversa com a IA?")) return;
+    try {
+      await deleteDoc(doc(db, "aiChats", userId));
+      setMessages([{ role: 'assistant', content: intro }]);
+    } catch (e) {
+      console.error("Erro ao apagar conversa", e);
+      setError("Não foi possível apagar a conversa. Tente novamente.");
+    }
+  };
 
   const handleSend = async (preset?: string) => {
     const text = (preset ?? input).trim();
     if (!text || loading) return;
 
     const userMessage: Message = { role: 'user', content: text };
-    setMessages((prev) => [...prev, userMessage]);
+    const withUser = [...messages, userMessage];
+    setMessages(withUser);
     setInput('');
     setError('');
     setLoading(true);
 
     try {
+      // Histórico enviado à IA: últimas trocas, sem a mensagem de introdução.
+      const history = withUser
+        .filter(m => !INTRO_MESSAGES.includes(m.content))
+        .slice(-MAX_HISTORY_SENT);
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -66,13 +149,18 @@ export const AIChat: React.FC<AIChatProps> = ({
           healthProfile: healthProfile ?? null,
           selectedFoods: selectedFoodNames ?? [],
           step: step ?? 4,
+          history,
+          userId: userId ?? null,
         }),
       });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.error || 'A IA não conseguiu responder agora.');
       }
-      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
+      const updated = [...withUser, { role: 'assistant' as const, content: data.reply }];
+      setMessages(updated);
+      // Fase 1 — persiste a conversa para a IA lembrar na próxima vez.
+      await saveHistory(updated);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao falar com a IA. Tente novamente.');
     } finally {
@@ -171,6 +259,16 @@ export const AIChat: React.FC<AIChatProps> = ({
           <Send size={18} />
         </button>
       </div>
+
+      {userId && historyLoaded && messages.some(m => !INTRO_MESSAGES.includes(m.content)) && (
+        <button
+          type="button"
+          onClick={handleClearHistory}
+          className="text-xs text-slate-500 hover:text-red-400 font-semibold flex items-center gap-1.5 transition-colors"
+        >
+          <Trash2 size={13} /> Limpar conversa
+        </button>
+      )}
 
       {compact && (
         <p className="text-[11px] text-slate-500 leading-relaxed">

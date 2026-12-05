@@ -1,6 +1,7 @@
 // api/chat.js - Vercel Serverless Function (Node, sem dependências novas)
-// Recebe POST { message, userData, healthProfile, selectedFoods, step, result } e responde via Groq.
+// Recebe POST { message, userData, healthProfile, selectedFoods, step, result, history, userId } e responde via Groq.
 // A IA acompanha o fluxo inteiro: objetivo, saúde/movimento, alimentos e treino.
+// Fase 1: aceita `history` (últimas trocas da conversa) para responder com memória.
 // A chave fica na variável de ambiente KEYaiNUTRI (fallback GROQ_API_KEY)
 // e nunca aparece no código nem na resposta.
 module.exports = async (req, res) => {
@@ -48,6 +49,19 @@ module.exports = async (req, res) => {
     context.push('Resultado da calculadora do app: ' + JSON.stringify(body.result));
   }
 
+  // Fase 1 — memória da IA: o cliente envia as últimas trocas da conversa
+  // (salvas no Firestore) para a IA responder com contexto do que já foi dito.
+  // Validado: até 20 itens, papéis user/assistant, até 2000 caracteres cada.
+  const history = [];
+  if (Array.isArray(body.history)) {
+    for (const item of body.history.slice(-20)) {
+      if (!item || typeof item !== 'object') continue;
+      if (item.role !== 'user' && item.role !== 'assistant') continue;
+      if (typeof item.content !== 'string' || !item.content.trim()) continue;
+      history.push({ role: item.role, content: item.content.trim().slice(0, 2000) });
+    }
+  }
+
   const systemPrompt =
     'Você é um assistente de nutrição e treino do aplicativo Dieta Personalizada. ' +
     'Responda sempre em português do Brasil, de forma clara, prática e motivadora. ' +
@@ -70,6 +84,14 @@ module.exports = async (req, res) => {
     ? context.join('\n') + '\n\nPergunta da pessoa: ' + message
     : message;
 
+  // Mensagens enviadas ao Groq: sistema + últimos 10 turnos do histórico
+  // + a pergunta atual com o contexto do app. Sem histórico, funciona como antes.
+  const groqMessages = [
+    { role: 'system', content: systemPrompt },
+    ...history.slice(-10),
+    { role: 'user', content: userContent },
+  ];
+
   try {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -79,10 +101,7 @@ module.exports = async (req, res) => {
       },
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userContent },
-        ],
+        messages: groqMessages,
         temperature: 0.7,
         max_tokens: 1500,
       }),

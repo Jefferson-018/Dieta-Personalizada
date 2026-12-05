@@ -255,6 +255,7 @@ function App() {
                         title={aiCopy.title}
                         subtitle={aiCopy.subtitle}
                         suggestions={aiCopy.suggestions}
+                        userId={user?.uid}
                     />
                 </div>
             )}
@@ -458,12 +459,13 @@ function App() {
                                  title="IA do treino"
                                  subtitle="Adapta os exercícios à sua dor e às suas limitações"
                                  suggestions={['Adapte o treino para a minha dor', 'Não consigo agachar, o que fazer no lugar?', 'Quero um treino sem impacto para hoje']}
+                                 userId={user?.uid}
                              />
                              {result.workoutPlan.map((workout, idx) => (<div key={idx} className="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden"><div className="relative h-28 img-shell"><SafeImg src={IMAGES.workout} alt="Treino com barra na academia" className="absolute inset-0 w-full h-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent"></div><h4 className="absolute bottom-3 left-4 font-bold text-white flex items-center gap-2"><Dumbbell size={18} className="text-emerald-400"/> {workout.title}</h4></div><div className="divide-y divide-slate-700/50">{workout.exercises.map((ex, i) => (<div key={i} className="p-4 flex justify-between items-center"><span className="text-sm font-medium text-slate-300">{ex.name}</span><span className="text-xs font-bold text-white bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700">{ex.sets}</span></div>))}</div></div>))}
                          </div>
                     )}
                     {activeTab === 'ai' && (
-                        <AIChat userData={userData} result={result} healthProfile={healthProfile} selectedFoodNames={selectedFoodNames} step={4} />
+                        <AIChat userData={userData} result={result} healthProfile={healthProfile} selectedFoodNames={selectedFoodNames} step={4} userId={user?.uid} />
                     )}
                 </div>
             )}
