@@ -1,0 +1,51 @@
+// Regras do Firestore — Dieta Personalizada (Fase 1)
+//
+// ATENÇÃO: este arquivo NÃO é aplicado automaticamente pelo deploy da
+// Vercel. Para valer, publique as regras no console do Firebase:
+// Firestore Database -> Regras -> cole o conteúdo deste arquivo -> Publicar.
+//
+// Desenho:
+// - users: cada um lê e atualiza o próprio documento; admin lê e atualiza
+//   qualquer um. A leitura por qualquer usuário logado é necessária para
+//   resolver o e-mail do paciente para o uid ao vincular uma dieta.
+// - diets: só o dono (paciente), o profissional que criou ou o admin.
+//   Dietas antigas, sem ownerId, ficam visíveis só para o admin.
+// - progress: só o dono; o profissional vinculado e o admin leem.
+// - aiChats: só o próprio usuário.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() { return request.auth != null; }
+    function myRole() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role; }
+    function isAdmin() { return isSignedIn() && myRole() == 'admin'; }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    match /diets/{dietId} {
+      allow read: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid ||
+        resource.data.professionalId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid ||
+        resource.data.professionalId == request.auth.uid || isAdmin());
+    }
+
+    match /progress/{docId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin() ||
+        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.professionalId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /aiChats/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}

@@ -4,11 +4,12 @@ import { useDietCalculator } from './hooks/useDietCalculator';
 import { LoginScreen } from './components/LoginScreen';
 import { Dashboard } from './components/Dashboard'; // <--- NOVO
 import { generatePDF } from './utils/generatePDF'; 
-import { db } from './services/firebase'; // <--- NOVO
+import { db, auth, getCurrentUserProfile } from './services/firebase'; // <--- NOVO
+import { signOut, User } from 'firebase/auth';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
 import { foodDatabase, ROLE_LABELS, MEAL_LABELS } from './data/database';
 import { Activity, ChevronRight, ChevronLeft, Flame, Dumbbell, Utensils, Check, BrainCircuit, ShoppingCart, Save, Sparkles, RefreshCw, Beef, Wheat, Droplet, Droplets } from 'lucide-react';
-import { UserData, FoodRole, HealthProfile } from './types';
+import { UserData, FoodRole, HealthProfile, UserProfile } from './types';
 import { AIChat } from './components/AIChat';
 import { AIAssistant } from './components/AIAssistant';
 import { IMAGES } from './data/images';
@@ -16,6 +17,9 @@ import { SafeImg } from './components/SafeImg';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // Fase 1 — usuário logado e perfil (papel) guardados no App.
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [currentView, setCurrentView] = useState<'dashboard' | 'calculator'>('dashboard'); // Controla a tela
   
   const [isProcessing, setIsProcessing] = useState(false);
@@ -108,8 +112,28 @@ function App() {
       else setStep(prev => prev + 1); 
   };
   
+  // Fase 1 — ao logar, guarda o usuário e carrega o perfil (papel) do Firestore.
+  const handleLogin = async (loggedUser: User) => {
+      setUser(loggedUser);
+      setIsAuthenticated(true);
+      try {
+          const p = await getCurrentUserProfile();
+          setProfile(p);
+      } catch (e) {
+          console.error("Erro ao carregar perfil", e);
+          setProfile(null);
+      }
+  };
+
   const prevStep = () => setStep(prev => prev - 1);
-  const handleLogout = () => { setIsAuthenticated(false); setStep(1); setSelectedFoods([]); };
+  const handleLogout = async () => {
+      try { await signOut(auth); } catch (e) { console.error("Erro ao sair", e); }
+      setIsAuthenticated(false);
+      setUser(null);
+      setProfile(null);
+      setStep(1);
+      setSelectedFoods([]);
+  };
 
   // Seleção por FUNÇÃO do alimento. Cada alimento mostra em quais
   // refeições ele entra (Café, Almoço, Lanche, Jantar), para o usuário
@@ -135,11 +159,11 @@ function App() {
   const aiCopy = AI_STEP_COPY[step];
 
   // 1. LOGIN
-  if (!isAuthenticated) return <LoginScreen onLogin={() => setIsAuthenticated(true)} />;
+  if (!isAuthenticated) return <LoginScreen onLogin={handleLogin} />;
 
   // 2. DASHBOARD (PAINEL)
   if (currentView === 'dashboard') {
-      return <Dashboard onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} />;
+      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} />;
   }
 
   // 3. LOADING CALCULADORA

@@ -1,19 +1,22 @@
 // src/components/LoginScreen.tsx
 import React, { useState } from 'react';
-import { Lock, Mail, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'; // Importa funções de login, cadastro e redefinição de senha
-import { auth } from '../services/firebase'; // Importa nossa conexão
+import { Lock, Mail, ArrowRight, ShieldCheck, AlertTriangle, User as UserIcon } from 'lucide-react';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, User } from 'firebase/auth'; // Importa funções de login, cadastro e redefinição de senha
+import { auth, ensureUserProfile } from '../services/firebase'; // Importa nossa conexão
 import { IMAGES } from '../data/images';
 import { SafeImg } from './SafeImg';
+import { UserRole } from '../types';
 
 interface LoginScreenProps {
-  onLogin: () => void;
+  onLogin: (user: User) => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<UserRole>('patient');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [mode, setMode] = useState<'login' | 'signup'>('login');
@@ -21,15 +24,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
-    
+
     setLoading(true);
     setError('');
 
     try {
       // Tenta logar no Google com email e senha reais
-      await signInWithEmailAndPassword(auth, email, password);
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      // Contas criadas antes da Fase 1 não têm documento no Firestore:
+      // cria agora com papel de paciente (profissionais antigos têm o papel
+      // ajustado manualmente no console do Firestore).
+      await ensureUserProfile(cred.user, 'patient');
       // Se der certo, avisa o App que logou
-      onLogin();
+      onLogin(cred.user);
     } catch (err) {
       // Se der errado (senha errada, usuário não existe), mostra erro
       console.error(err);
@@ -42,6 +49,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
+    if (!name.trim()) {
+      setError('Digite seu nome para criar a conta.');
+      return;
+    }
 
     setLoading(true);
     setError('');
@@ -49,9 +60,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
     try {
       // Cria a conta no Firebase com e-mail e senha escolhidos pelo usuário
-      await createUserWithEmailAndPassword(auth, email, password);
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      // Cria o perfil no Firestore com o papel escolhido no cadastro
+      await ensureUserProfile(cred.user, role, name.trim());
       // Conta criada, entra direto no app
-      onLogin();
+      onLogin(cred.user);
     } catch (err: any) {
       console.error(err);
       if (err.code === 'auth/email-already-in-use') {
@@ -140,12 +153,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
         )}
 
         <form onSubmit={mode === 'login' ? handleLogin : handleSignup} className="space-y-6">
+          {mode === 'signup' && (
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 ml-1 uppercase">Seu nome</label>
+              <div className="relative">
+                <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full bg-slate-800/50 border border-slate-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl py-4 pl-12 pr-4 text-white placeholder-slate-600 outline-none transition-all"
+                  placeholder="Seu nome completo"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2">
             <label className="text-xs font-bold text-slate-500 ml-1 uppercase">Email Cadastrado</label>
             <div className="relative">
               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
-              <input 
-                type="email" 
+              <input
+                type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-slate-800/50 border border-slate-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl py-4 pl-12 pr-4 text-white placeholder-slate-600 outline-none transition-all"
@@ -158,8 +187,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             <label className="text-xs font-bold text-slate-500 ml-1 uppercase">Senha de Acesso</label>
             <div className="relative">
               <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
-              <input 
-                type="password" 
+              <input
+                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full bg-slate-800/50 border border-slate-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl py-4 pl-12 pr-4 text-white placeholder-slate-600 outline-none transition-all"
@@ -168,7 +197,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             </div>
           </div>
 
-          <button 
+          {mode === 'signup' && (
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 ml-1 uppercase">Você é</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRole('patient')}
+                  className={`py-3 px-2 rounded-xl text-sm font-bold border transition-all ${role === 'patient' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:border-slate-500'}`}
+                >
+                  Sou paciente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('professional')}
+                  className={`py-3 px-2 rounded-xl text-sm font-bold border transition-all ${role === 'professional' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:border-slate-500'}`}
+                >
+                  Sou nutricionista ou personal
+                </button>
+              </div>
+            </div>
+          )}
+
+          <button
             disabled={loading}
             className="w-full bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white rounded-xl py-4 font-bold text-lg shadow-lg shadow-emerald-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
           >

@@ -80,3 +80,59 @@ export interface DietResult {
   meals: Meal[];
   workoutPlan: WorkoutSession[];
 }
+
+// ---------------------------------------------------------------------------
+// Fase 1 — papéis, acompanhamento e memória da IA
+// ---------------------------------------------------------------------------
+
+// Papel do usuário no app. 'admin' nunca é escolhido no cadastro —
+// só é atribuído manualmente no console do Firestore.
+export type UserRole = 'patient' | 'professional' | 'admin';
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  // No paciente: uid do profissional vinculado.
+  professionalId?: string;
+  professionalEmail?: string;
+  createdAt?: any;
+}
+
+// Um registro de acompanhamento: peso obrigatório, medidas opcionais.
+// O check-in semanal é o formulário que cria um registro.
+export interface ProgressEntry {
+  id?: string;
+  userId: string;
+  date: any;
+  weight: number; // kg
+  waist?: number; // cm
+  hip?: number; // cm
+  chest?: number; // cm
+  arm?: number; // cm
+  adherence?: number; // 1 a 5, como foi a semana
+  notes?: string;
+  createdAt?: any;
+}
+
+// Uma mensagem da conversa com a IA (memória por usuário).
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  ts?: number;
+}
+
+// Dieta salva no Firestore, com dono e profissional identificados.
+export interface SavedDiet {
+  id: string;
+  userData: UserData;
+  healthProfile: HealthProfile;
+  result: DietResult;
+  selectedFoods: number[];
+  createdAt: any;
+  ownerId?: string;
+  ownerEmail?: string;
+  professionalId?: string;
+  updatedAt?: any;
+}
