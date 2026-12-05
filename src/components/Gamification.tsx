@@ -24,7 +24,6 @@ import {
   computeTotalWeightLost,
   computeWeekStreak,
   countVisitDaysThisWeek,
-  readVisitDays,
   recordVisitDay,
   toDate,
 } from '../utils/gamification';
