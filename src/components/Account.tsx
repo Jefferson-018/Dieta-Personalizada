@@ -37,7 +37,6 @@ const USER_COLLECTIONS = ['diets', 'progress', 'customMeals', 'workoutLogs', 'ac
 
 export const Account: React.FC<AccountProps> = ({ user, profile, onBack, onLogout, onPrivacy }) => {
   const [company, setCompany] = useState<Company | null>(null);
-  const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -268,8 +267,6 @@ export const Account: React.FC<AccountProps> = ({ user, profile, onBack, onLogou
             </button>
           )}
         </div>
-
-        {loading && <p className="text-xs text-slate-500">Carregando...</p>}
       </div>
     </div>
   );

@@ -166,18 +166,18 @@ export const CompanyDashboard: React.FC<CompanyDashboardProps> = ({ user, profil
         // membros para o admin da empresa — se a leitura falhar, mostra
         // "Sem dados ainda" em vez de inventar um número.
         try {
-          let count = 0;
+          let total = 0;
           for (let i = 0; i < employeeIds.length; i += 10) {
             const batch = employeeIds.slice(i, i + 10);
             const snap = await getDocs(
               query(collection(db, 'achievements'), where('userId', 'in', batch))
             );
-            snap.docs.forEach((d) => {
+            for (const d of snap.docs) {
               const earnedAt = toDate((d.data() as any).earnedAt);
-              if (earnedAt && earnedAt.getTime() >= weekStart) count++;
-            });
+              if (earnedAt && earnedAt.getTime() >= weekStart) total++;
+            }
           }
-          setActiveChallenges(count);
+          setActiveChallenges(total);
         } catch (e) {
           console.error('Conquistas da empresa indisponíveis:', e);
           setActiveChallenges(null);
