@@ -6,7 +6,7 @@ import { UserProfile, UserRole, Company, Invite, CompanyRole, PlanId } from "../
 
 // Suas chaves reais do projeto dieta-personalizada-app
 const firebaseConfig = {
-  apiKey: "AIzaSyCehvHh4G0dTgW4L5w9oYkFy9XKjK0Q2Y",
+  apiKey: "AIzaSyCeVqsizLAMKR2MRXVZKmsYAwXhe8gQyWE",
   authDomain: "dieta-personalizada-app.firebaseapp.com",
   projectId: "dieta-personalizada-app",
   storageBucket: "dieta-personalizada-app.firebasestorage.app",
