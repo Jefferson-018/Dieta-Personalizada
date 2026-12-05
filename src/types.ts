@@ -148,6 +148,21 @@ export interface SavedDiet {
 }
 
 // ---------------------------------------------------------------------------
+// Fase 4 — cota diária de mensagens da IA
+// ---------------------------------------------------------------------------
+
+// Uso diário da IA por usuário (coleção aiUsage, um documento por usuário,
+// id = userId). `date` é o dia local no formato 'AAAA-MM-DD' e `count` é
+// quantas mensagens da IA o usuário já enviou nesse dia.
+export interface AiUsage {
+  userId: string;
+  date: string;
+  count: number;
+  planId: PlanId;
+  updatedAt?: any;
+}
+
+// ---------------------------------------------------------------------------
 // Fase 3 — planos, empresas, convites e LGPD
 // ---------------------------------------------------------------------------
 
@@ -160,6 +175,8 @@ export interface Plan {
   price: string;
   description: string;
   features: string[];
+  // Fase 4 — limite diário de mensagens da IA neste plano.
+  aiDailyLimit: number;
 }
 
 // Papel do usuário dentro de uma empresa.

@@ -16,6 +16,7 @@ export const SafeImg: React.FC<SafeImgProps> = ({ src, alt, className, ...rest }
       src={src}
       alt={alt}
       loading="lazy"
+      decoding="async"
       onError={() => setFailed(true)}
       className={className}
       {...rest}

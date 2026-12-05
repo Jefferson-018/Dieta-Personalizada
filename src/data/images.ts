@@ -6,7 +6,7 @@
 import { FoodRole, MealId } from '../types';
 
 const u = (id: string, w = 800): string =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
+  `https://images.unsplash.com/${id}?w=${w}&q=80&auto=format&fit=crop`;
 
 export const IMAGES = {
   // Tela de login e banner da IA: bowl saudável com ovo, abacate e legumes

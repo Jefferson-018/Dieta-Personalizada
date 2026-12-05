@@ -15,6 +15,8 @@ export const PLANS: Plan[] = [
     name: 'Gratuito',
     price: 'Grátis',
     description: 'Para começar a usar o app sozinho.',
+    // Fase 4 — cota diária de mensagens da IA.
+    aiDailyLimit: 10,
     features: [
       '1 profissional',
       'Até 5 pacientes',
@@ -27,6 +29,8 @@ export const PLANS: Plan[] = [
     name: 'Profissional',
     price: 'R$ 49/mês',
     description: 'Para o profissional atender sem limite.',
+    // Fase 4 — cota diária de mensagens da IA.
+    aiDailyLimit: 50,
     features: [
       'Pacientes ilimitados',
       'Memória da IA por paciente',
@@ -40,6 +44,8 @@ export const PLANS: Plan[] = [
     name: 'Empresa',
     price: 'R$ 199/mês',
     description: 'Para empresas e equipes com vários profissionais.',
+    // Fase 4 — cota diária de mensagens da IA.
+    aiDailyLimit: 200,
     features: [
       'Tudo do plano Profissional',
       'Espaço da empresa (multi-tenant)',
@@ -54,3 +60,19 @@ export const DEFAULT_PLAN_ID: PlanId = 'free';
 
 export const getPlan = (planId?: PlanId | null): Plan =>
   PLANS.find((p) => p.id === planId) || PLANS[0];
+
+// ---------------------------------------------------------------------------
+// Fase 4 — cota diária de mensagens da IA por plano.
+// ---------------------------------------------------------------------------
+
+// Limite de mensagens da IA por dia, por plano.
+export const AI_DAILY_LIMITS: Record<PlanId, number> = {
+  free: 10,
+  professional: 50,
+  business: 200,
+};
+
+// Limite diário de mensagens da IA do plano informado.
+// Sem plano (ou plano desconhecido), vale o limite do plano Gratuito.
+export const getAiDailyLimit = (planId?: PlanId | null): number =>
+  AI_DAILY_LIMITS[planId || 'free'] ?? 10;

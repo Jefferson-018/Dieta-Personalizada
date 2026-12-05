@@ -12,6 +12,8 @@
 //   Dietas antigas, sem ownerId, ficam visíveis só para o admin.
 // - progress: só o dono; o profissional vinculado e o admin leem.
 // - aiChats: só o próprio usuário.
+// - aiUsage (Fase 4): só o próprio usuário; a contagem só avança de 1
+//   em 1 no mesmo dia, ou reinicia em 1 quando muda o dia.
 // - customMeals, workoutLogs (Fase 2): só o dono; o profissional
 //   vinculado e o admin leem.
 // - achievements (Fase 2): só o próprio usuário (e o admin).
@@ -64,6 +66,22 @@ service cloud.firestore {
       allow read, write: if isSignedIn() && request.auth.uid == userId;
     }
 
+    // Fase 4 — registro de erros das APIs (coleção apiLogs): qualquer
+    // usuário logado pode registrar um erro; só o admin lê os registros.
+    match /apiLogs/{docId} {
+      allow create: if isSignedIn();
+      allow read: if isAdmin();
+    }
+
+    // Fase 4 — cota diária de mensagens da IA (um documento por usuário,
+    // id = userId). A contagem só avança de 1 em 1 no mesmo dia, ou
+    // reinicia em 1 quando muda o dia.
+    match /aiUsage/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId && request.resource.data.userId == userId;
+      allow update: if isSignedIn() && request.auth.uid == userId && ((request.resource.data.date == resource.data.date && request.resource.data.count == resource.data.count + 1) || (request.resource.data.date != resource.data.date && request.resource.data.count == 1));
+    }
+
     // Fase 2 — refeições livres montadas pelo usuário.
     match /customMeals/{docId} {
       allow read: if isSignedIn() && (
@@ -88,7 +106,8 @@ service cloud.firestore {
     // id = userId + '_' + key).
     match /achievements/{docId} {
       allow read: if isSignedIn() && (
-        resource.data.userId == request.auth.uid || isAdmin());
+        resource.data.userId == request.auth.uid || isAdmin() ||
+        (resource.data.companyId != null && isCompanyAdmin(resource.data.companyId)));
       allow create, update: if isSignedIn() && (
         request.resource.data.userId == request.auth.uid || isAdmin());
       allow delete: if isAdmin();

@@ -13,6 +13,7 @@ import type { ProgressEntry } from '../types';
 export interface WorkoutLog {
   id?: string;
   userId: string;
+  companyId?: string | null;
   date: any; // Timestamp do Firestore
   session: 'push' | 'pull' | 'legs';
   exercise: string;
@@ -214,6 +215,28 @@ export const recordVisitDay = (today: Date = new Date()): string[] => {
 // ---------------------------------------------------------------------------
 // Conquistas
 // ---------------------------------------------------------------------------
+
+// Dados de um documento da coleção `achievements` (um por conquista,
+// id = userId + '_' + key). O `earnedAt` (serverTimestamp) é acrescentado
+// por quem grava; esta função só monta os campos próprios da conquista.
+export interface AchievementDocData {
+  userId: string;
+  key: string;
+  companyId: string | null;
+}
+
+// Monta os dados de uma conquista desbloqueada, carimbando a empresa do
+// usuário no momento do desbloqueio. O `companyId` é opcional para não
+// quebrar chamadas antigas: sem empresa, grava `null`.
+export const buildAchievementDoc = (
+  userId: string,
+  key: string,
+  companyId?: string | null,
+): AchievementDocData => ({
+  userId,
+  key,
+  companyId: companyId || null,
+});
 
 export const ACHIEVEMENTS: Achievement[] = [
   {

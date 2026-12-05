@@ -26,6 +26,10 @@ Plataforma profissional para nutricionistas e personal trainers gerenciarem diet
 - **Empresas Multi-tenant (Fase 3):** O profissional cria o espaço da empresa, convida profissionais e pacientes por código de 6 caracteres e gerencia a equipe. Os dados de uma empresa nunca aparecem para outra.
 - **Painel da Empresa (Fase 3):** Relatórios agregados da equipe — funcionários ativos, adesão aos check-ins da semana, variação média de peso e desafios ativos — sem expor dados individuais de saúde.
 - **LGPD (Fase 3):** Consentimento obrigatório no cadastro (registrado com data e versão), Política de Privacidade, exportação dos próprios dados em JSON ("Minha conta") e exclusão da conta com todos os dados do usuário.
+- **Cota diária da IA (Fase 4):** Cada plano tem um limite de mensagens da IA por dia (Gratuito 10, Profissional 50, Empresa 200), com contagem persistida e aviso claro quando o limite acaba — sem travar o resto do app. O servidor ainda tem uma trava de segurança de 300 mensagens/dia por usuário.
+- **Performance (Fase 4):** Telas carregadas sob demanda, PDF gerado com carregamento separado e imagens com carregamento preguiçoso.
+- **Testes automatizados (Fase 4):** Testes da calculadora de dieta, dos planos e do monitoramento, rodando no GitHub Actions a cada push (`npm test`).
+- **Monitoramento (Fase 4):** Logs estruturados das APIs, endpoint `GET /api/health` e tela "Saúde do app" (só admin) com o status das integrações e os últimos erros registrados.
 
 ## Cobrança (modo demonstração)
 
