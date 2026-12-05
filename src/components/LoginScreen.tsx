@@ -2,9 +2,11 @@
 import React, { useState } from 'react';
 import { Lock, Mail, ArrowRight, ShieldCheck, AlertTriangle, User as UserIcon } from 'lucide-react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, User } from 'firebase/auth'; // Importa funções de login, cadastro e redefinição de senha
-import { auth, ensureUserProfile } from '../services/firebase'; // Importa nossa conexão
+import { auth, ensureUserProfile, resolveInviteByCode, acceptInvite } from '../services/firebase'; // Importa nossa conexão
+import { serverTimestamp } from 'firebase/firestore';
 import { IMAGES } from '../data/images';
 import { SafeImg } from './SafeImg';
+import { PrivacyPolicy } from './PrivacyPolicy'; // Fase 3 — LGPD: política em modal
 import { UserRole } from '../types';
 
 interface LoginScreenProps {
@@ -20,6 +22,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [mode, setMode] = useState<'login' | 'signup'>('login');
+  // Fase 3 — LGPD: consentimento obrigatório no cadastro e convite da empresa.
+  const [consent, setConsent] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,16 +59,46 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
       setError('Digite seu nome para criar a conta.');
       return;
     }
+    // Fase 3 — LGPD: sem consentimento, não cria a conta.
+    if (!consent) {
+      setError('É preciso aceitar a Política de Privacidade para criar a conta.');
+      return;
+    }
 
     setLoading(true);
     setError('');
     setMessage('');
 
     try {
+      // Fase 3 — convite da empresa (opcional): valida ANTES de criar a
+      // conta. O e-mail do cadastro tem que ser o e-mail do convite.
+      let invite = null;
+      if (inviteCode.trim()) {
+        invite = await resolveInviteByCode(inviteCode.trim());
+        if (!invite) {
+          setError('Código de convite inválido ou já usado. Confira o código e tente novamente.');
+          setLoading(false);
+          return;
+        }
+        if (invite.email !== email.trim().toLowerCase()) {
+          setError('O e-mail do convite não é o mesmo do cadastro. Use o e-mail que recebeu o convite.');
+          setLoading(false);
+          return;
+        }
+      }
+
       // Cria a conta no Firebase com e-mail e senha escolhidos pelo usuário
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      // Cria o perfil no Firestore com o papel escolhido no cadastro
-      await ensureUserProfile(cred.user, role, name.trim());
+      // Cria o perfil no Firestore com o papel escolhido no cadastro e o
+      // consentimento LGPD registrado.
+      await ensureUserProfile(cred.user, role, name.trim(), {
+        consentAt: serverTimestamp(),
+        consentVersion: 'v1',
+      });
+      // Vincula à empresa do convite, quando houver.
+      if (invite) {
+        await acceptInvite(invite, cred.user);
+      }
       // Conta criada, entra direto no app
       onLogin(cred.user);
     } catch (err: any) {
@@ -219,6 +255,39 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             </div>
           )}
 
+          {mode === 'signup' && (
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 ml-1 uppercase">Código de convite da empresa (opcional)</label>
+              <input
+                type="text"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                className="w-full bg-slate-800/50 border border-slate-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl py-4 px-4 text-white placeholder-slate-600 outline-none transition-all uppercase tracking-widest font-mono"
+                placeholder="Ex: K7M2QX"
+                maxLength={6}
+              />
+              <p className="text-[11px] text-slate-500 leading-relaxed">Se você recebeu um convite da empresa, digite o código de 6 caracteres. O e-mail do cadastro precisa ser o mesmo do convite.</p>
+            </div>
+          )}
+
+          {mode === 'signup' && (
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-1 w-5 h-5 shrink-0 accent-emerald-500"
+              />
+              <span className="text-sm text-slate-300 leading-relaxed">
+                Li e concordo com a{' '}
+                <button type="button" onClick={() => setShowPrivacy(true)} className="text-emerald-400 hover:text-emerald-300 font-semibold underline">
+                  Política de Privacidade
+                </button>{' '}
+                e o uso dos meus dados de saúde para gerar minha dieta e meu treino.
+              </span>
+            </label>
+          )}
+
           <button
             disabled={loading}
             className="w-full bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white rounded-xl py-4 font-bold text-lg shadow-lg shadow-emerald-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
@@ -252,9 +321,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
           >
             {mode === 'login' ? 'Não tem conta? Criar uma' : 'Já tem conta? Entrar'}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPrivacy(true)}
+            className="w-full text-center text-xs text-slate-500 hover:text-slate-300 font-semibold py-1"
+          >
+            Política de Privacidade
+          </button>
         </form>
       </div>
       </div>
+
+      {/* Fase 3 — LGPD: política de privacidade em modal, sem sair do login. */}
+      {showPrivacy && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm overflow-y-auto" role="dialog" aria-label="Política de Privacidade">
+          <div className="min-h-full p-4 flex items-start sm:items-center justify-center">
+            <div className="w-full max-w-3xl">
+              <PrivacyPolicy onBack={() => setShowPrivacy(false)} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

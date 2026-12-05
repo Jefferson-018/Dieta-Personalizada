@@ -22,6 +22,14 @@ Plataforma profissional para nutricionistas e personal trainers gerenciarem diet
 - **Assistente de IA com Memória:** A IA acompanha todo o fluxo e lembra das conversas anteriores com cada usuário.
 - **Geração de Documentos:** Exportação automática de PDF profissional com logo, tabelas e identidade visual, com compartilhamento.
 - **Banco de Dados em Nuvem:** Persistência dos dados via Firestore (Google Cloud), com regras de acesso por papel.
+- **Planos (Fase 3):** Gratuito, Profissional e Empresa, com a tela de planos mostrando o plano atual.
+- **Empresas Multi-tenant (Fase 3):** O profissional cria o espaço da empresa, convida profissionais e pacientes por código de 6 caracteres e gerencia a equipe. Os dados de uma empresa nunca aparecem para outra.
+- **Painel da Empresa (Fase 3):** Relatórios agregados da equipe — funcionários ativos, adesão aos check-ins da semana, variação média de peso e desafios ativos — sem expor dados individuais de saúde.
+- **LGPD (Fase 3):** Consentimento obrigatório no cadastro (registrado com data e versão), Política de Privacidade, exportação dos próprios dados em JSON ("Minha conta") e exclusão da conta com todos os dados do usuário.
+
+## Cobrança (modo demonstração)
+
+A assinatura de planos usa o Mercado Pago (`api/mercadopago.js`), mas a cobrança real **não está ativa**: sem a variável de ambiente `MP_ACCESS_TOKEN` configurada na Vercel, a API responde `{ configured: false }` e a tela de planos apenas informa que o pagamento ainda não foi configurado. Para ativar a cobrança real falta: criar a conta no Mercado Pago, gerar o access token de produção, salvá-lo como variável de ambiente na Vercel e implementar o webhook de confirmação de pagamento para liberar o plano. Nada disso deve ser feito sem decisão explícita.
 
 ## 🛠️ Tecnologias Utilizadas
 
