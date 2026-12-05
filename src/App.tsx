@@ -1,19 +1,25 @@
 // src/App.tsx
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { useDietCalculator } from './hooks/useDietCalculator';
 import { LoginScreen } from './components/LoginScreen';
-import { Dashboard } from './components/Dashboard'; // <--- NOVO
-import { Progress } from './components/Progress'; // Fase 1 — acompanhamento
-import { MealBuilder, normalizeText } from './components/MealBuilder'; // Fase 2 — refeição livre e busca
-import { ShoppingList } from './components/ShoppingList'; // Fase 2 — lista de compras
-import { WorkoutTracker } from './components/WorkoutTracker'; // Fase 2 — treino com progressão
-import { Gamification } from './components/Gamification'; // Fase 2 — conquistas
-import { Reminders } from './components/Reminders'; // Fase 2 — lembretes
-import { CompanyDashboard } from './components/CompanyDashboard'; // Fase 3 — empresa
-import { Plans } from './components/Plans'; // Fase 3 — planos
-import { Account } from './components/Account'; // Fase 3 — LGPD: minha conta
-import { PrivacyPolicy } from './components/PrivacyPolicy'; // Fase 3 — LGPD: privacidade
-import { generatePDF } from './utils/generatePDF'; 
+// Fase 4 — telas secundárias carregadas sob demanda (code splitting):
+// só entram no bundle quando o usuário abre a tela. LoginScreen e o
+// wizard da calculadora continuam carregados de imediato.
+import { normalizeText } from './utils/text'; // usado no passo 3 da calculadora
+const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: m.Dashboard }))); // <--- NOVO
+const Progress = lazy(() => import('./components/Progress').then(m => ({ default: m.Progress }))); // Fase 1 — acompanhamento
+const MealBuilder = lazy(() => import('./components/MealBuilder').then(m => ({ default: m.MealBuilder }))); // Fase 2 — refeição livre e busca
+const ShoppingList = lazy(() => import('./components/ShoppingList').then(m => ({ default: m.ShoppingList }))); // Fase 2 — lista de compras
+const WorkoutTracker = lazy(() => import('./components/WorkoutTracker').then(m => ({ default: m.WorkoutTracker }))); // Fase 2 — treino com progressão
+const Gamification = lazy(() => import('./components/Gamification').then(m => ({ default: m.Gamification }))); // Fase 2 — conquistas
+const Reminders = lazy(() => import('./components/Reminders').then(m => ({ default: m.Reminders }))); // Fase 2 — lembretes
+const CompanyDashboard = lazy(() => import('./components/CompanyDashboard').then(m => ({ default: m.CompanyDashboard }))); // Fase 3 — empresa
+const Plans = lazy(() => import('./components/Plans').then(m => ({ default: m.Plans }))); // Fase 3 — planos
+const Account = lazy(() => import('./components/Account').then(m => ({ default: m.Account }))); // Fase 3 — LGPD: minha conta
+const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy').then(m => ({ default: m.PrivacyPolicy }))); // Fase 3 — LGPD: privacidade
+const HealthDashboard = lazy(() => import('./components/HealthDashboard').then(m => ({ default: m.HealthDashboard }))); // Fase 4 — saúde do app
+// Fase 4 — o PDF (jsPDF) só é carregado quando o usuário pede o download:
+// o import de generatePDF virou dinâmico no botão "Baixar PDF".
 import { db, auth, getCurrentUserProfile, resolveUserByEmail } from './services/firebase'; // <--- NOVO
 import { signOut, User } from 'firebase/auth';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore'; // <--- NOVO
@@ -30,7 +36,7 @@ function App() {
   // Fase 1 — usuário logado e perfil (papel) guardados no App.
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator' | 'progress' | 'mealBuilder' | 'shopping' | 'workout' | 'rewards' | 'reminders' | 'company' | 'plans' | 'account' | 'privacy'>('dashboard'); // Controla a tela
+  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator' | 'progress' | 'mealBuilder' | 'shopping' | 'workout' | 'rewards' | 'reminders' | 'company' | 'plans' | 'account' | 'privacy' | 'health'>('dashboard'); // Controla a tela
   
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false); // Loading do salvamento
@@ -79,7 +85,7 @@ function App() {
         calculate(userData, selectedFoods);
         setIsProcessing(false);
         setStep(4);
-    }, 3200);
+    }, 900);
   };
 
   // FUNÇÃO DE SALVAR NO FIREBASE
@@ -164,6 +170,23 @@ function App() {
       }
   };
 
+  // Fase 4 — recarrega o perfil (ex.: após mudança de plano na empresa).
+  const refreshProfile = async () => {
+      try {
+          const p = await getCurrentUserProfile();
+          setProfile(p);
+      } catch (e) {
+          console.error("Erro ao recarregar perfil", e);
+      }
+  };
+
+  // Fase 4 — o PDF (jsPDF) só é carregado quando o usuário pede o download.
+  const handleDownloadPDF = async () => {
+      if (!result) return;
+      const { generatePDF } = await import('./utils/generatePDF');
+      generatePDF(userData, result);
+  };
+
   const prevStep = () => setStep(prev => prev - 1);
   const handleLogout = async () => {
       try { await signOut(auth); } catch (e) { console.error("Erro ao sair", e); }
@@ -197,62 +220,122 @@ function App() {
   };
   const aiCopy = AI_STEP_COPY[step];
 
+  // Fase 4 — fallback das telas carregadas sob demanda.
+  const loadingFallback = (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+          <p className="text-slate-400 font-medium">Carregando...</p>
+      </div>
+  );
+
   // 1. LOGIN
   if (!isAuthenticated) return <LoginScreen onLogin={handleLogin} />;
 
   // 2. DASHBOARD (PAINEL)
   if (currentView === 'dashboard') {
-      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} onProgress={() => setCurrentView('progress')} onMealBuilder={() => setCurrentView('mealBuilder')} onShopping={() => setCurrentView('shopping')} onWorkout={() => setCurrentView('workout')} onRewards={() => setCurrentView('rewards')} onReminders={() => setCurrentView('reminders')} onCompany={() => setCurrentView('company')} onPlans={() => setCurrentView('plans')} onAccount={() => setCurrentView('account')} onPrivacy={() => setCurrentView('privacy')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} onProgress={() => setCurrentView('progress')} onMealBuilder={() => setCurrentView('mealBuilder')} onShopping={() => setCurrentView('shopping')} onWorkout={() => setCurrentView('workout')} onRewards={() => setCurrentView('rewards')} onReminders={() => setCurrentView('reminders')} onCompany={() => setCurrentView('company')} onPlans={() => setCurrentView('plans')} onAccount={() => setCurrentView('account')} onPrivacy={() => setCurrentView('privacy')} onHealth={() => setCurrentView('health')} />
+          </Suspense>
+      );
+  }
+
+  // 2a. FASE 4 — saúde do app (só admin; o botão fica no Dashboard).
+  if (currentView === 'health') {
+      return (
+          <Suspense fallback={loadingFallback}>
+              <HealthDashboard user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2b. EVOLUÇÃO (ACOMPANHAMENTO)
   if (currentView === 'progress') {
-      return <Progress user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <Progress user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2c. FASE 2 — montar refeição livre
   if (currentView === 'mealBuilder') {
-      return <MealBuilder user={user} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <MealBuilder user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2d. FASE 2 — lista de compras da semana
   if (currentView === 'shopping') {
-      return <ShoppingList result={result} user={user} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <ShoppingList result={result} user={user} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2e. FASE 2 — treino com progressão
   if (currentView === 'workout') {
-      return <WorkoutTracker user={user} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <WorkoutTracker user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2f. FASE 2 — conquistas e gamificação
   if (currentView === 'rewards') {
-      return <Gamification user={user} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <Gamification user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2g. FASE 2 — lembretes
   if (currentView === 'reminders') {
-      return <Reminders user={user} result={result} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <Reminders user={user} result={result} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2h. FASE 3 — painel da empresa
   if (currentView === 'company') {
-      return <CompanyDashboard user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <CompanyDashboard user={user} profile={profile} onBack={() => setCurrentView('dashboard')} onProfileRefresh={refreshProfile} />
+          </Suspense>
+      );
   }
 
   // 2i. FASE 3 — planos e assinatura
   if (currentView === 'plans') {
-      return <Plans profile={profile} onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <Plans profile={profile} onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 2j. FASE 3 — minha conta (LGPD: exportar e apagar dados)
   if (currentView === 'account') {
-      return <Account user={user} profile={profile} onBack={() => setCurrentView('dashboard')} onLogout={handleLogout} onPrivacy={() => setCurrentView('privacy')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <Account user={user} profile={profile} onBack={() => setCurrentView('dashboard')} onLogout={handleLogout} onPrivacy={() => setCurrentView('privacy')} />
+          </Suspense>
+      );
   }
 
   // 2k. FASE 3 — política de privacidade
   if (currentView === 'privacy') {
-      return <PrivacyPolicy onBack={() => setCurrentView('dashboard')} />;
+      return (
+          <Suspense fallback={loadingFallback}>
+              <PrivacyPolicy onBack={() => setCurrentView('dashboard')} />
+          </Suspense>
+      );
   }
 
   // 3. LOADING CALCULADORA
@@ -314,6 +397,8 @@ function App() {
                         subtitle={aiCopy.subtitle}
                         suggestions={aiCopy.suggestions}
                         userId={user?.uid}
+                        onPlans={() => setCurrentView('plans')}
+                        planId={profile?.planId || 'free'}
                     />
                 </div>
             )}
@@ -543,6 +628,8 @@ function App() {
                                  subtitle="Adapta os exercícios à sua dor e às suas limitações"
                                  suggestions={['Adapte o treino para a minha dor', 'Não consigo agachar, o que fazer no lugar?', 'Quero um treino sem impacto para hoje']}
                                  userId={user?.uid}
+                                 onPlans={() => setCurrentView('plans')}
+                                 planId={profile?.planId || 'free'}
                              />
                              {/* Fase 2 — registrar o treino com carga, repetições e progressão. */}
                              <button onClick={() => setCurrentView('workout')} className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-2 transition-all">
@@ -552,7 +639,7 @@ function App() {
                          </div>
                     )}
                     {activeTab === 'ai' && (
-                        <AIChat userData={userData} result={result} healthProfile={healthProfile} selectedFoodNames={selectedFoodNames} step={4} userId={user?.uid} />
+                        <AIChat userData={userData} result={result} healthProfile={healthProfile} selectedFoodNames={selectedFoodNames} step={4} userId={user?.uid} onPlans={() => setCurrentView('plans')} planId={profile?.planId || 'free'} />
                     )}
                 </div>
             )}
@@ -566,7 +653,7 @@ function App() {
                         <button onClick={handleSaveDiet} disabled={isSaving} className="bg-slate-800 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl px-6 flex items-center gap-2 border border-slate-700 transition-all">
                              {isSaving ? "Salvando..." : <><Save size={18}/> Salvar</>}
                         </button>
-                        <button onClick={() => result && generatePDF(userData, result)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 items-center transition-all">Baixar PDF <Check size={18}/></button>
+                        <button onClick={handleDownloadPDF} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 items-center transition-all">Baixar PDF <Check size={18}/></button>
                     </div>
                 ) : (
                     <button onClick={nextStep} className="flex-1 bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] text-white font-bold rounded-xl py-4 flex justify-center gap-2 items-center transition-all">{step === 3 ? 'Calcular Protocolo' : 'Continuar'} <ChevronRight /></button>
