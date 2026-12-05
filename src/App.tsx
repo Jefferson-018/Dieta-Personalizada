@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useDietCalculator } from './hooks/useDietCalculator';
 import { LoginScreen } from './components/LoginScreen';
 import { Dashboard } from './components/Dashboard'; // <--- NOVO
+import { Progress } from './components/Progress'; // Fase 1 — acompanhamento
 import { generatePDF } from './utils/generatePDF'; 
 import { db, auth, getCurrentUserProfile, resolveUserByEmail } from './services/firebase'; // <--- NOVO
 import { signOut, User } from 'firebase/auth';
@@ -20,7 +21,7 @@ function App() {
   // Fase 1 — usuário logado e perfil (papel) guardados no App.
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator'>('dashboard'); // Controla a tela
+  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator' | 'progress'>('dashboard'); // Controla a tela
   
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false); // Loading do salvamento
@@ -188,7 +189,12 @@ function App() {
 
   // 2. DASHBOARD (PAINEL)
   if (currentView === 'dashboard') {
-      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} />;
+      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} onProgress={() => setCurrentView('progress')} />;
+  }
+
+  // 2b. EVOLUÇÃO (ACOMPANHAMENTO)
+  if (currentView === 'progress') {
+      return <Progress user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />;
   }
 
   // 3. LOADING CALCULADORA
