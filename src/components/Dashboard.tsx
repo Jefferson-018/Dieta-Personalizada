@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { db } from '../services/firebase';
 import { collection, getDocs, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { generatePDF } from '../utils/generatePDF';
-import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X, Trophy, Bell, UtensilsCrossed } from 'lucide-react';
+import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X, Trophy, Bell, UtensilsCrossed, ShoppingCart } from 'lucide-react';
 import { DietResult, UserData, SavedDiet, UserProfile, FoodItem, Meal } from '../types';
 import { foodDatabase } from '../data/database';
 import { IMAGES } from '../data/images';
