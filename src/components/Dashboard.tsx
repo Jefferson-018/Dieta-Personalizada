@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { db } from '../services/firebase';
 import { collection, getDocs, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { generatePDF } from '../utils/generatePDF';
-import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X, Trophy, Bell, UtensilsCrossed, ShoppingCart } from 'lucide-react';
+import { Plus, Search, FileText, User, Calendar, LogOut, Loader2, Dumbbell, TrendingUp, Copy, Check, Pencil, Share2, RefreshCw, X, Trophy, Bell, UtensilsCrossed, ShoppingCart, Building2, CreditCard, ShieldCheck } from 'lucide-react';
 import { DietResult, UserData, SavedDiet, UserProfile, FoodItem, Meal } from '../types';
 import { foodDatabase } from '../data/database';
 import { IMAGES } from '../data/images';
@@ -22,9 +22,14 @@ interface DashboardProps {
   onWorkout?: () => void;
   onRewards?: () => void;
   onReminders?: () => void;
+  // Fase 3 — empresa, planos e conta.
+  onCompany?: () => void;
+  onPlans?: () => void;
+  onAccount?: () => void;
+  onPrivacy?: () => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, onLogout, onProgress, onMealBuilder, onShopping, onWorkout, onRewards, onReminders }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, onLogout, onProgress, onMealBuilder, onShopping, onWorkout, onRewards, onReminders, onCompany, onPlans, onAccount, onPrivacy }) => {
   const [loading, setLoading] = useState(true);
   const [diets, setDiets] = useState<SavedDiet[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -222,6 +227,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
     { label: 'Lembretes', icon: Bell, onClick: onReminders },
   ];
 
+  // Fase 3 — empresa, planos e conta (só os botões com destino definido).
+  const accountTools = [
+    ...(role === 'professional' ? [{ label: 'Minha empresa', icon: Building2, onClick: onCompany }] : []),
+    { label: 'Planos', icon: CreditCard, onClick: onPlans },
+    { label: 'Minha conta', icon: User, onClick: onAccount },
+    { label: 'Privacidade', icon: ShieldCheck, onClick: onPrivacy },
+  ].filter((t) => !!t.onClick);
+
   return (
     <div className="min-h-screen bg-slate-950 p-6 font-sans text-slate-200">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -286,6 +299,25 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, profile, onNewDiet, 
                 );
             })}
         </div>
+
+        {/* Fase 3 — empresa, planos e conta. */}
+        {accountTools.length > 0 && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {accountTools.map((tool) => {
+                  const ToolIcon = tool.icon;
+                  return (
+                      <button
+                          key={tool.label}
+                          onClick={tool.onClick}
+                          className="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-4 flex flex-col items-start gap-2 text-left transition-all"
+                      >
+                          <ToolIcon size={20} className="text-emerald-400" />
+                          <span className="text-sm font-bold text-white">{tool.label}</span>
+                      </button>
+                  );
+              })}
+          </div>
+        )}
 
         {/* Barra de Pesquisa */}
         <div className="relative">

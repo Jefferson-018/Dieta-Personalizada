@@ -9,6 +9,10 @@ import { ShoppingList } from './components/ShoppingList'; // Fase 2 — lista de
 import { WorkoutTracker } from './components/WorkoutTracker'; // Fase 2 — treino com progressão
 import { Gamification } from './components/Gamification'; // Fase 2 — conquistas
 import { Reminders } from './components/Reminders'; // Fase 2 — lembretes
+import { CompanyDashboard } from './components/CompanyDashboard'; // Fase 3 — empresa
+import { Plans } from './components/Plans'; // Fase 3 — planos
+import { Account } from './components/Account'; // Fase 3 — LGPD: minha conta
+import { PrivacyPolicy } from './components/PrivacyPolicy'; // Fase 3 — LGPD: privacidade
 import { generatePDF } from './utils/generatePDF'; 
 import { db, auth, getCurrentUserProfile, resolveUserByEmail } from './services/firebase'; // <--- NOVO
 import { signOut, User } from 'firebase/auth';
@@ -26,7 +30,7 @@ function App() {
   // Fase 1 — usuário logado e perfil (papel) guardados no App.
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator' | 'progress' | 'mealBuilder' | 'shopping' | 'workout' | 'rewards' | 'reminders'>('dashboard'); // Controla a tela
+  const [currentView, setCurrentView] = useState<'dashboard' | 'calculator' | 'progress' | 'mealBuilder' | 'shopping' | 'workout' | 'rewards' | 'reminders' | 'company' | 'plans' | 'account' | 'privacy'>('dashboard'); // Controla a tela
   
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false); // Loading do salvamento
@@ -106,6 +110,8 @@ function App() {
               ownerId,
               ownerEmail,
               professionalId: user?.uid || '',
+              // Fase 3 — empresa do profissional no momento do salvamento.
+              companyId: profile?.companyId || null,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp()
           });
@@ -196,7 +202,7 @@ function App() {
 
   // 2. DASHBOARD (PAINEL)
   if (currentView === 'dashboard') {
-      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} onProgress={() => setCurrentView('progress')} onMealBuilder={() => setCurrentView('mealBuilder')} onShopping={() => setCurrentView('shopping')} onWorkout={() => setCurrentView('workout')} onRewards={() => setCurrentView('rewards')} onReminders={() => setCurrentView('reminders')} />;
+      return <Dashboard user={user} profile={profile} onLogout={handleLogout} onNewDiet={() => setCurrentView('calculator')} onProgress={() => setCurrentView('progress')} onMealBuilder={() => setCurrentView('mealBuilder')} onShopping={() => setCurrentView('shopping')} onWorkout={() => setCurrentView('workout')} onRewards={() => setCurrentView('rewards')} onReminders={() => setCurrentView('reminders')} onCompany={() => setCurrentView('company')} onPlans={() => setCurrentView('plans')} onAccount={() => setCurrentView('account')} onPrivacy={() => setCurrentView('privacy')} />;
   }
 
   // 2b. EVOLUÇÃO (ACOMPANHAMENTO)
@@ -227,6 +233,26 @@ function App() {
   // 2g. FASE 2 — lembretes
   if (currentView === 'reminders') {
       return <Reminders user={user} result={result} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2h. FASE 3 — painel da empresa
+  if (currentView === 'company') {
+      return <CompanyDashboard user={user} profile={profile} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2i. FASE 3 — planos e assinatura
+  if (currentView === 'plans') {
+      return <Plans profile={profile} onBack={() => setCurrentView('dashboard')} />;
+  }
+
+  // 2j. FASE 3 — minha conta (LGPD: exportar e apagar dados)
+  if (currentView === 'account') {
+      return <Account user={user} profile={profile} onBack={() => setCurrentView('dashboard')} onLogout={handleLogout} onPrivacy={() => setCurrentView('privacy')} />;
+  }
+
+  // 2k. FASE 3 — política de privacidade
+  if (currentView === 'privacy') {
+      return <PrivacyPolicy onBack={() => setCurrentView('dashboard')} />;
   }
 
   // 3. LOADING CALCULADORA

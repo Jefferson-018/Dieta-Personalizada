@@ -128,6 +128,8 @@ export const Progress: React.FC<ProgressProps> = ({ user, profile, onBack }) => 
         arm: arm ? Number(arm) : null,
         adherence,
         notes: notes.trim(),
+        // Fase 3 — empresa do usuário no momento do check-in.
+        companyId: profile?.companyId || null,
         createdAt: serverTimestamp(),
       });
       setWeight(''); setWaist(''); setHip(''); setChest(''); setArm(''); setNotes('');
