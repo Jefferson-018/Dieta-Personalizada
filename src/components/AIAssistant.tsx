@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { AIChat } from './AIChat';
-import { UserData, DietResult, HealthProfile } from '../types';
+import { UserData, DietResult, HealthProfile, PlanId } from '../types';
 
 // Assistente de IA presente em todos os passos do fluxo (objetivo, dados,
 // alimentos e treino). Começa recolhido para não atrapalhar e, ao abrir,
@@ -18,6 +18,10 @@ interface AIAssistantProps {
   suggestions: string[];
   // Fase 1 — memória da IA: o uid é repassado ao AIChat.
   userId?: string | null;
+  // Fase 4 — cota diária de mensagens da IA: repassada ao AIChat.
+  // O aviso de limite é curto para caber no painel compacto.
+  planId?: PlanId;
+  onPlans?: () => void;
 }
 
 export const AIAssistant: React.FC<AIAssistantProps> = ({
@@ -30,6 +34,8 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   subtitle,
   suggestions,
   userId,
+  planId,
+  onPlans,
 }) => {
   const [open, setOpen] = useState(false);
 
@@ -63,6 +69,8 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
             step={step}
             suggestions={suggestions}
             userId={userId}
+            planId={planId}
+            onPlans={onPlans}
           />
         </div>
       )}

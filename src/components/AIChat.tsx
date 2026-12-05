@@ -1,11 +1,14 @@
 // src/components/AIChat.tsx
 import React, { useState, useEffect } from 'react';
 import { Send, Sparkles, AlertTriangle, Trash2 } from 'lucide-react';
-import { UserData, DietResult, HealthProfile, ChatMessage } from '../types';
+import { UserData, DietResult, HealthProfile, ChatMessage, PlanId } from '../types';
 import { IMAGES } from '../data/images';
 import { SafeImg } from './SafeImg';
 import { db } from '../services/firebase';
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { useAiQuota } from '../hooks/useAiQuota';
+import { getPlan } from '../data/plans';
+import { logApiError } from '../utils/monitor';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -26,6 +29,10 @@ interface AIChatProps {
   // Fase 1 — memória da IA: com o uid, a conversa é salva no Firestore
   // (coleção aiChats) e carregada quando o usuário volta.
   userId?: string | null;
+  // Fase 4 — cota diária de mensagens da IA: plano do usuário (sem ele,
+  // vale 'free') e ação do botão "Ver planos" quando a cota acaba.
+  planId?: PlanId;
+  onPlans?: () => void;
 }
 
 const DEFAULT_INTRO =
@@ -49,6 +56,8 @@ export const AIChat: React.FC<AIChatProps> = ({
   compact,
   suggestions,
   userId,
+  planId,
+  onPlans,
 }) => {
   const intro = compact ? COMPACT_INTRO : DEFAULT_INTRO;
   const [messages, setMessages] = useState<Message[]>([
@@ -58,6 +67,18 @@ export const AIChat: React.FC<AIChatProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Fase 4 — cota diária de mensagens da IA do plano do usuário.
+  // Sem usuário logado não há cota para controlar.
+  const effectivePlanId = planId || 'free';
+  const quota = useAiQuota(userId, effectivePlanId);
+  const planName = getPlan(effectivePlanId).name;
+  // Só bloqueia depois que a cota foi carregada; enquanto carrega ou
+  // se a leitura falhar, o envio segue liberado.
+  const quotaReached = !!userId && !quota.loading && quota.remaining <= 0;
+  const quotaMessage = compact
+    ? `Limite diário da IA atingido no plano ${planName} (${quota.limit}/dia). Renova amanhã.`
+    : `Você atingiu o limite diário de mensagens da IA no plano ${planName} (${quota.limit} por dia). O limite renova amanhã.`;
 
   // Fase 1 — carrega o histórico salvo do usuário (ou começa com a introdução).
   useEffect(() => {
@@ -126,6 +147,9 @@ export const AIChat: React.FC<AIChatProps> = ({
   const handleSend = async (preset?: string) => {
     const text = (preset ?? input).trim();
     if (!text || loading) return;
+    // Fase 4 — cota diária esgotada: não envia e mostra o aviso com o
+    // botão para ver os planos.
+    if (quotaReached) return;
 
     const userMessage: Message = { role: 'user', content: text };
     const withUser = [...messages, userMessage];
@@ -159,9 +183,13 @@ export const AIChat: React.FC<AIChatProps> = ({
       }
       const updated = [...withUser, { role: 'assistant' as const, content: data.reply }];
       setMessages(updated);
+      // Fase 4 — resposta recebida: registra o uso na cota do dia.
+      await quota.recordUse();
       // Fase 1 — persiste a conversa para a IA lembrar na próxima vez.
       await saveHistory(updated);
     } catch (e) {
+      // Fase 4 — registra o erro no monitoramento (sem conteúdo da conversa).
+      logApiError('chat', 'chat_error', e instanceof Error ? e.message : 'Erro ao falar com a IA.', userId ?? undefined);
       setError(e instanceof Error ? e.message : 'Erro ao falar com a IA. Tente novamente.');
     } finally {
       setLoading(false);
@@ -206,7 +234,7 @@ export const AIChat: React.FC<AIChatProps> = ({
               key={s}
               type="button"
               onClick={() => handleSend(s)}
-              disabled={loading}
+              disabled={loading || quotaReached}
               className="text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-full px-3 py-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {s}
@@ -241,6 +269,22 @@ export const AIChat: React.FC<AIChatProps> = ({
         </div>
       )}
 
+      {quotaReached && (
+        <div className="p-3 bg-amber-500/10 border border-amber-500/50 rounded-xl flex flex-wrap items-center gap-2 text-amber-300 text-sm font-bold">
+          <AlertTriangle size={16} className="shrink-0" />
+          <span className="flex-1 min-w-0">{quotaMessage}</span>
+          {onPlans && (
+            <button
+              type="button"
+              onClick={onPlans}
+              className="shrink-0 bg-amber-500 hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 text-slate-900 rounded-full px-3 py-1.5 text-xs font-bold transition-colors"
+            >
+              Ver planos
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="flex gap-2">
         <input
           type="text"
@@ -248,11 +292,12 @@ export const AIChat: React.FC<AIChatProps> = ({
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') handleSend(); }}
           placeholder="Pergunte sobre dieta ou treino..."
-          className="flex-1 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+          disabled={quotaReached}
+          className="flex-1 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 disabled:opacity-50"
         />
         <button
           onClick={() => handleSend()}
-          disabled={loading || !input.trim()}
+          disabled={loading || quotaReached || !input.trim()}
           aria-label="Enviar pergunta"
           className="bg-emerald-600 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl px-4 flex items-center justify-center transition-all"
         >

@@ -4,6 +4,46 @@
 // Fase 1: aceita `history` (últimas trocas da conversa) para responder com memória.
 // A chave fica na variável de ambiente KEYaiNUTRI (fallback GROQ_API_KEY)
 // e nunca aparece no código nem na resposta.
+// Fase 4 — logs estruturados em JSON (sem conteúdo da conversa e sem
+// chave): só nível, serviço, evento, status e contagens, para facilitar
+// a busca nos logs da Vercel.
+const logError = (event, status) => {
+  console.error(JSON.stringify({ level: 'error', service: 'chat', event, status, at: new Date().toISOString() }));
+};
+
+// Fase 4 — trava de segurança por usuário (backstop best-effort):
+// teto de 300 mensagens/dia por userId, contado em memória. A memória
+// de uma função serverless é efêmera — cada instância tem seu próprio
+// mapa e ele some quando a instância é reciclada — então isto NÃO
+// substitui a cota oficial, que é controlada no Firestore (coleção
+// aiUsage) e aplicada no cliente. Serve apenas para conter abuso caso
+// o cliente seja burlado.
+const MAX_MESSAGES_PER_USER_PER_DAY = 300;
+const userDailyCounts = new Map(); // userId -> { count, date }
+
+// Dia atual (UTC) no formato 'AAAA-MM-DD'.
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
+// Conta uma mensagem do usuário e diz se ele estourou o teto do dia.
+// Sem userId no corpo, não há trava (o cliente sempre envia o uid
+// quando o usuário está logado).
+const checkUserBackstop = (userId) => {
+  if (!userId) return false;
+  const today = todayKey();
+  // Limpeza simples: descarta contagens de dias passados para o mapa
+  // não crescer sem limite.
+  if (userDailyCounts.size > 5000) {
+    for (const [id, entry] of userDailyCounts) {
+      if (entry.date !== today) userDailyCounts.delete(id);
+    }
+  }
+  const entry = userDailyCounts.get(userId);
+  const count = entry && entry.date === today ? entry.count : 0;
+  if (count >= MAX_MESSAGES_PER_USER_PER_DAY) return true;
+  userDailyCounts.set(userId, { count: count + 1, date: today });
+  return false;
+};
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método não permitido. Use POST.' });
@@ -30,6 +70,13 @@ module.exports = async (req, res) => {
   }
   if (message.length > 2000) {
     return res.status(400).json({ error: 'Mensagem muito longa. Resuma em até 2000 caracteres.' });
+  }
+
+  // Fase 4 — trava de segurança por usuário (backstop): 300/dia.
+  const userId = typeof body.userId === 'string' && body.userId.trim() ? body.userId.trim() : null;
+  if (checkUserBackstop(userId)) {
+    logError('user_backstop_limit', 429);
+    return res.status(429).json({ error: 'Você atingiu o limite diário de mensagens da IA. Tente novamente amanhã.' });
   }
 
   const context = [];
@@ -108,8 +155,7 @@ module.exports = async (req, res) => {
     });
 
     if (!response.ok) {
-      const text = await response.text();
-      console.error('Groq error', response.status, text.slice(0, 200));
+      logError('groq_error', response.status);
       if (response.status === 429) {
         return res.status(429).json({ error: 'A IA atingiu o limite gratuito por enquanto. Aguarde um pouco e tente novamente.' });
       }
@@ -121,11 +167,14 @@ module.exports = async (req, res) => {
       ? data.choices[0].message.content
       : '';
     if (!reply) {
+      logError('empty_reply', 502);
       return res.status(502).json({ error: 'A IA não retornou uma resposta. Tente novamente.' });
     }
+    // Log de sucesso mínimo: só contagens, nunca o conteúdo da conversa.
+    console.log(JSON.stringify({ level: 'info', service: 'chat', event: 'success', messageLength: message.length, historyLength: history.length, at: new Date().toISOString() }));
     return res.status(200).json({ reply });
   } catch (e) {
-    console.error('Chat error', e);
+    logError('exception', 500);
     return res.status(500).json({ error: 'Erro ao falar com a IA. Tente novamente.' });
   }
 };

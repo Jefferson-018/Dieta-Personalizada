@@ -16,6 +16,12 @@ const PLANS = {
   business: { title: 'Dieta Personalizada — Plano Empresa', price: 199 },
 };
 
+// Fase 4 — log estruturado em JSON (mesmo formato do chat):
+// só nível, serviço, evento e status, sem dados da requisição.
+const logError = (event, status) => {
+  console.error(JSON.stringify({ level: 'error', service: 'mercadopago', event, status, at: new Date().toISOString() }));
+};
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método não permitido. Use POST.' });
@@ -75,8 +81,7 @@ module.exports = async (req, res) => {
     });
 
     if (!response.ok) {
-      const text = await response.text();
-      console.error('Mercado Pago error', response.status, text.slice(0, 200));
+      logError('mercadopago_error', response.status);
       return res.status(502).json({ error: 'Não foi possível iniciar o pagamento agora. Tente novamente em instantes.' });
     }
 
@@ -86,7 +91,7 @@ module.exports = async (req, res) => {
     }
     return res.status(200).json({ configured: true, init_point: data.init_point });
   } catch (e) {
-    console.error('Mercado Pago error', e);
+    logError('exception', 500);
     return res.status(500).json({ error: 'Erro ao falar com o Mercado Pago. Tente novamente.' });
   }
 };
